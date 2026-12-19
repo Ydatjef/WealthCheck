@@ -120,6 +120,10 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .gate[hidden]{display:none}
 .gate-in{width:min(380px,100%)}
 .g-brand{font-family:Cinzel,serif;font-weight:500;font-size:34px;letter-spacing:.06em;text-align:center;margin:0 0 28px;background:var(--btn);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text)}
+.chk input{width:20px;height:20px;accent-color:var(--q)}
+.ghost.sm{padding:8px 12px;font-size:13px;width:auto;white-space:nowrap}
+.cover{border:1px solid color-mix(in srgb,var(--alert) 45%,transparent);border-radius:18px;padding:14px 16px;margin:12px 0;font-size:14px}
 .bk{width:100%;height:150px;border-radius:14px;border:1px solid var(--border);background:var(--track);padding:12px;font:12px/1.4 ui-monospace,monospace;color:var(--text);resize:none;margin-bottom:12px}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
 .seg button{padding:9px 14px;border-radius:999px;border:1px solid var(--border);background:var(--track);font-size:14px;color:var(--mut)}
@@ -214,7 +218,8 @@ const ICON={spend:`<svg width="30" height="30" viewBox="0 0 24 24" fill="none" s
 const DIVIDER=`<svg width="300" height="36.7" viewBox="0 0 360 44" aria-hidden="true"><defs><linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="360" y2="44"><stop offset="0" style="stop-color:var(--m1)"/><stop offset=".22" style="stop-color:var(--m2)"/><stop offset=".4" style="stop-color:var(--m3)"/><stop offset=".5" style="stop-color:var(--m4)"/><stop offset=".6" style="stop-color:var(--m3)"/><stop offset=".78" style="stop-color:var(--m2)"/><stop offset="1" style="stop-color:var(--m1)"/></linearGradient></defs><g stroke="url(#metal)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="miter" fill="none"><path d="M114 40L141 13"/><path d="M246 40L219 13"/><path d="M97 40L104 33"/><path d="M263 40L256 33"/><path d="M103 40L110 33"/><path d="M257 40L250 33"/><path d="M109 40L116 33"/><path d="M251 40L244 33"/><path d="M35 40L116 40"/><path d="M325 40L244 40"/><path d="M116 40L244 40"/><path d="M141 40L167 13L193 40"/><path d="M219 40L193 13L167 40"/></g><path d="M174.8 7L180 1.7999999999999998L185.2 7L180 12.2Z" fill="url(#metal)" stroke="none"/><path d="M57 40L66 35.8L75 40L66 44.2Z" fill="url(#metal)" stroke="none"/><path d="M285 40L294 35.8L303 40L294 44.2Z" fill="url(#metal)" stroke="none"/><path d="M26 40L31 37.4L36 40L31 42.6Z" fill="url(#metal)" stroke="none"/><path d="M324 40L329 37.4L334 40L329 42.6Z" fill="url(#metal)" stroke="none"/><path d="M18.1 40L20.5 37.6L22.9 40L20.5 42.4Z" fill="url(#metal)" stroke="none"/><path d="M337.1 40L339.5 37.6L341.9 40L339.5 42.4Z" fill="url(#metal)" stroke="none"/><path d="M1 40L8 37.6L15 40L8 42.4Z" fill="url(#metal)" stroke="none"/><path d="M345 40L352 37.6L359 40L352 42.4Z" fill="url(#metal)" stroke="none"/></svg>`;
 const CHECK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 const KEY='money-overview-v1';
-const FREQ={weekly:'Every week',biweekly:'Every 2 weeks',fourweekly:'Every 4 weeks',monthly:'Every month'};
+const FREQ={weekly:'Every week',biweekly:'Every 2 weeks',fourweekly:'Every 4 weeks',monthly:'Every month',invoice:'By invoice'};
+const INV_EVERY={7:'Every week',14:'Every 2 weeks',28:'Every 4 weeks'};
 const STEP={weekly:7,biweekly:14,fourweekly:28};
 const PER={week:['Week',12/52],'2weeks':['2 weeks',12/26],'4weeks':['4 weeks',12/13],month:['Month',1]};
 const SPC=[['food','Food & drink','--c1'],['out','Going out','--c2'],['shop','Shopping','--c3'],['ride','Transport','--c5'],['other','Other','--c6']];
@@ -243,15 +248,16 @@ const monthName=(y,m)=>new Date(Date.UTC(y,m,1)).toLocaleDateString('en-GB',{mon
 const mOnly=(y,m)=>monthName(y,m).split(' ')[0];
 
 /* ---------- state ---------- */
-function blank(){return {incomes:[],bills:[],plan:{fuel:0,groceries:0,buffer:0,savings:0},spending:[],paid:{},goals:{buffer:{target:0,saved:0},savings:{target:0,saved:0}},theme:'sovereign',period:'month',notify:{on:true,days:2,hour:9}}}
+function blank(){return {incomes:[],received:[],skip:{},bills:[],plan:{fuel:0,groceries:0,buffer:0,savings:0},spending:[],paid:{},goals:{buffer:{target:0,saved:0},savings:{target:0,saved:0}},theme:'sovereign',period:'month',notify:{on:true,days:2,hour:9,askPay:false,invoice:false}}}
 function norm(o){const b=blank();if(!o||typeof o!=='object')return b;
-  b.incomes=Array.isArray(o.incomes)?o.incomes:[];b.bills=Array.isArray(o.bills)?o.bills:[];
-  b.spending=Array.isArray(o.spending)?o.spending:[];b.paid=o.paid&&typeof o.paid==='object'?o.paid:{};
+  b.incomes=(Array.isArray(o.incomes)?o.incomes:[]).filter(i=>i&&i.id).map(i=>({id:i.id,name:String(i.name||'Income'),freq:FREQ[i.freq]?i.freq:'fourweekly',anchor:i.anchor||'',fixed:!!i.fixed,amount:num(i.amount)||0,every:[7,14,28].includes(+i.every)?+i.every:28,term:Math.max(0,Math.min(120,Math.round(num(i.term)||30)))}));
+  b.received=(Array.isArray(o.received)?o.received:[]).filter(x=>x&&x.id&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')&&num(x.amount)>0).map(x=>({id:x.id,inc:x.inc||'',date:x.date,pay:x.pay||'',amount:num(x.amount)}));b.bills=Array.isArray(o.bills)?o.bills:[];
+  b.skip=o.skip&&typeof o.skip==='object'?o.skip:{};b.spending=Array.isArray(o.spending)?o.spending:[];b.paid=o.paid&&typeof o.paid==='object'?o.paid:{};
   if(o.plan)['fuel','groceries','buffer','savings'].forEach(k=>{b.plan[k]=num(o.plan[k])||0});
   if(o.goals)['buffer','savings'].forEach(k=>{const g=o.goals[k]||{};b.goals[k]={target:num(g.target)||0,saved:num(g.saved)||0,by:/^\d{4}-\d{2}-\d{2}$/.test(g.by||'')?g.by:''}});
   if(THEMES.some(t=>t.id===o.theme))b.theme=o.theme;
   if(PER[o.period])b.period=o.period;
-  const n=o.notify||{};b.notify={on:n.on!==false,days:Number.isInteger(n.days)?n.days:2,hour:Number.isInteger(n.hour)?n.hour:9};
+  const n=o.notify||{};b.notify={on:n.on!==false,days:Number.isInteger(n.days)?n.days:2,hour:Number.isInteger(n.hour)?n.hour:9,askPay:!!n.askPay,invoice:!!n.invoice};
   b._t=+o._t||0;
   return b}
 let S=blank();
@@ -282,15 +288,24 @@ function payDays(inc,y,m){
   if(!inc.anchor)return [];
   const first=dn(y,m,1),last=dn(y,m,dim(y,m)),a=parseISO(inc.anchor);
   if(inc.freq==='monthly')return [dn(y,m,Math.min(fromDn(a).getUTCDate(),dim(y,m)))];
-  const step=STEP[inc.freq]||28;let d=a+Math.ceil((first-a)/step)*step;const out=[];
+  return stepDays(inc.freq==='invoice'?a+(inc.term||0):a,inc.freq==='invoice'?(inc.every||28):(STEP[inc.freq]||28),first,last);
+}
+function invoiceDays(inc,y,m){
+  if(inc.freq!=='invoice'||!inc.anchor)return [];
+  return stepDays(parseISO(inc.anchor),inc.every||28,dn(y,m,1),dn(y,m,dim(y,m)));
+}
+function stepDays(a,step,first,last){let d=a+Math.ceil((first-a)/step)*step;const out=[];
   while(d<=last){out.push(d);d+=step}
   return out;
 }
 function calc(y=view.y,m=view.m){
   const ym=ymKey(y,m),pays=[],bills=[];
-  S.incomes.forEach(i=>payDays(i,y,m).forEach(d=>pays.push({inc:i,day:d})));
+  S.incomes.forEach(i=>payDays(i,y,m).forEach(d=>pays.push({inc:i,day:d,iso:isoOf(d)})));
   pays.sort((a,b)=>a.day-b.day);
-  const income=pays.reduce((s,p)=>s+p.inc.amount,0);
+  const recs=S.received.filter(x=>x.date.slice(0,7)===ym).sort((a,b)=>a.date<b.date?-1:1);
+  const fixedPays=pays.filter(p=>p.inc.fixed);
+  const pending=pays.filter(p=>!p.inc.fixed&&!S.skip[p.inc.id+'|'+p.iso]&&!S.received.some(x=>x.inc===p.inc.id&&x.pay===p.iso));
+  const income=recs.reduce((s,x)=>s+x.amount,0)+fixedPays.reduce((s,p)=>s+p.inc.amount,0);
   S.bills.forEach(b=>{
     let day=null;
     if(b.type==='once'){if(b.date&&b.date.slice(0,7)===ym)day=parseISO(b.date)}
@@ -308,7 +323,7 @@ function calc(y=view.y,m=view.m){
   const spent=spends.reduce((s,x)=>s+x.amount,0);
   const isNow=(y===now.getFullYear()&&m===now.getMonth());
   const daysLeft=isNow?dim(y,m)-fromDn(todayDay).getUTCDate()+1:0;
-  return {ym,pays,income,bills,billsTotal,persBills,comBills,open,late,upcoming,paid,openTotal,paidTotal,planSum,personal,spends,spent,left:personal-spent,isNow,daysLeft};
+  return {ym,pays,recs,fixedPays,pending,income,bills,billsTotal,persBills,comBills,open,late,upcoming,paid,openTotal,paidTotal,planSum,personal,spends,spent,left:personal-spent,isNow,daysLeft};
 }
 
 /* ---------- views ---------- */
@@ -352,22 +367,26 @@ function drawChart(){
 function vOverview(c){
   let h='';
   const has=S.incomes.length>0;
-  const over=c.left<0;
+  const waiting=c.left<0&&c.pending.length>0,over=c.left<0&&!waiting;
   let chips='';
   if(has){
     chips='<div class="chips"><span class="chip glass"><b>'+money(c.spent)+'</b> spent</span>';
     if(c.isNow&&c.left>0&&c.daysLeft>0)chips+='<span class="chip glass"><b>'+money(c.left/c.daysLeft).replace(/,\d\d$/,'')+'</b> a day left</span>';
     chips+='</div>';
+    chips+='<p class="meta num" style="margin:10px 0 0">'+money(c.income)+' in'+(c.pending.length?' · '+c.pending.length+' payday'+(c.pending.length>1?'s':'')+' still to come':'')+'</p>';
   }
-  h+='<section class="hero"><p class="lbl">Free to spend</p><p class="big'+(over?' over':'')+'">'+mh(c.left)+'</p>'+chips
-   +(has&&c.personal<0?'<p class="meta" style="margin-top:10px">Your plan is '+money(-c.personal)+' more than your income this month. Lower something in Plan.</p>':'')+'</section>';
-  if(!has)h+='<section class="glass card"><h2 style="font-size:16px;margin:0 0 6px;font-weight:550">Start here</h2><p class="meta" style="margin:0 0 4px">1. Add your pay with <b>Add pay</b>. 2. Add your bills with <b>Add bill</b>. 3. Set fuel, groceries, buffer and savings under <b>Plan</b>.</p><button class="ghost" data-act="example">Fill with example data to look around</button></section>';
+  h+='<section class="hero"><p class="lbl">Free to spend</p><p class="big'+(over?' over':'')+'">'+mh(waiting?0:c.left)+'</p>'+chips
+   +(has&&c.personal<0?'<p class="meta" style="margin-top:10px">'+(c.pending.length?'Waiting for pay: bills and set-asides need '+money(-c.left)+' more than what is in so far.':'Your plan is '+money(-c.personal)+' more than your income this month. Lower something in Plan.')+'</p>':'')+'</section>';
+  if(!has)h+='<section class="glass card"><h2 style="font-size:16px;margin:0 0 6px;font-weight:550">Start here</h2><p class="meta" style="margin:0 0 4px">1. Add your jobs under <b>Income</b>, and log what comes in with <b>Add pay</b>. 2. Add your bills with <b>Add bill</b>. 3. Set fuel, groceries, buffer and savings under <b>Plan</b>.</p><button class="ghost" data-act="example">Fill with example data to look around</button></section>';
   h+=chart(c);
   h+='<div class="acts">'
-   +[['spend','Log spend'],['paid','Mark paid'],['bill','Add bill'],['pay','Add pay']].map(a=>'<button class="act" data-act="a-'+a[0]+'"><span class="o glass">'+ICON[a[0]]+'</span>'+a[1]+'</button>').join('')+'</div>';
+   +[['spend','Log spend'],['paid','Mark paid'],['bill','Add bill'],['pay','Add pay','rcv']].map(a=>'<button class="act" data-act="a-'+(a[2]||a[0])+'"><span class="o glass">'+ICON[a[0]]+'</span>'+a[1]+'</button>').join('')+'</div>';
   const q=QUOTES[qi%QUOTES.length];
   h+='<section class="quote">'+DIVIDER+'<div class="qf" id="qf"><p>'+esc(q[0])+'</p><small>'+esc(q[1])+'</small></div></section>';
   /* bills */
+  if(c.isNow&&c.open.length){const avail=c.income-c.paidTotal,short=c.openTotal-avail;
+    if(short>0.005){const np=c.pending.find(p=>p.day>=todayDay)||null;
+      h+='<div class="cover"><b>Not covered yet:</b> you need '+mh(short)+' more for your open bills. '+(np?'Next payday: '+esc(np.inc.name)+', '+(np.day===todayDay?'today':fmtD(np.day))+'.':'No payday left this month.')+'</div>'}}
   h+='<div class="sec"><h2>Bills</h2>'+(c.bills.length?(c.open.length?'<span class="num" style="color:'+(c.late.length?'var(--alert)':'var(--mut)')+'">'+c.open.length+' open · '+money(c.openTotal)+'</span>':'<span style="color:var(--pos)">All paid</span>'):'')+'</div>';
   if(!c.bills.length)h+='<p class="empty">No bills this month yet. Tap Add bill.</p>';
   h+=c.late.map(lateCard).join('');
@@ -433,13 +452,29 @@ function vBills(c){
   h+='<button class="metal" data-act="a-bill">Add a bill</button>';
   return h;
 }
+function nextPay(inc){for(let k=0,y=now.getFullYear(),m=now.getMonth();k<4;k++){const d=payDays(inc,y,m).find(d=>d>=todayDay);if(d!==undefined)return d;m++;if(m>11){m=0;y++}}return null}
+function nextInvoice(inc){for(let k=0,y=now.getFullYear(),m=now.getMonth();k<4;k++){const d=invoiceDays(inc,y,m).find(d=>d>=todayDay);if(d!==undefined)return d;m++;if(m>11){m=0;y++}}return null}
+function incName(id){const i=S.incomes.find(x=>x.id===id);return i?i.name:'Other'}
+function schedText(i){
+  if(i.freq==='invoice')return 'Invoice '+INV_EVERY[i.every].toLowerCase()+', paid '+i.term+' days later';
+  return FREQ[i.freq]+(i.fixed?' · '+money(i.amount)+' fixed':'');
+}
 function vIncome(c){
   let h='<div class="sec"><h2>Money in</h2><span class="meta num">'+money(c.income)+' in '+mOnly(view.y,view.m)+'</span></div>';
-  if(!S.incomes.length)h+='<p class="empty">No income yet.</p>';
-  else h+='<section class="glass card" style="padding:4px 16px"><div class="list">'+S.incomes.map(i=>{const days=payDays(i,view.y,view.m);
-    return '<div class="row"><span class="mono">'+esc(i.name.trim().charAt(0).toUpperCase())+'</span><span class="grow"><span class="t">'+esc(i.name)+'</span><br><span class="meta">'+FREQ[i.freq]+' · this month: '+(days.length?days.map(fmtD).join(', ')+' ('+days.length+'×)':'no pay day')+'</span><br><button class="lnk" data-edit="income" data-id="'+i.id+'">Edit</button><button class="lnk del" data-del="income" data-id="'+i.id+'">Delete</button></span><span class="amt">'+mh(i.amount)+'</span></div>'}).join('')+'</div></section>';
-  h+='<button class="metal" data-act="a-pay">Add income</button>';
-  h+='<p class="hint" style="text-align:center">Paid every 4 weeks means 13 pay days a year, so some months have two. Every screen counts exactly the pay days in the month you are viewing.</p>';
+  const rows=[...c.recs.map(x=>({t:x.date,h:'<div class="row"><span class="mono">'+esc(incName(x.inc).trim().charAt(0).toUpperCase())+'</span><span class="grow"><span class="t">'+esc(incName(x.inc))+'</span><br><span class="meta">'+fmtD(parseISO(x.date))+'</span><br><button class="lnk" data-act="rcv-edit" data-id="'+x.id+'">Edit</button><button class="lnk del" data-del="rcv" data-id="'+x.id+'">Delete</button></span><span class="amt num">'+money(x.amount)+'</span></div>'})),
+    ...c.fixedPays.map(p=>({t:p.iso,h:'<div class="row"><span class="mono">'+esc(p.inc.name.trim().charAt(0).toUpperCase())+'</span><span class="grow"><span class="t">'+esc(p.inc.name)+'</span><br><span class="meta">'+fmtD(p.day)+' · fixed</span></span><span class="amt num">'+money(p.inc.amount)+'</span></div>'}))].sort((a,b)=>a.t<b.t?-1:1);
+  h+='<section class="glass card" style="padding:4px 16px"><div class="list">'+(rows.length?rows.map(x=>x.h).join(''):'<p class="empty" style="padding:10px 0">Nothing in yet this month.</p>')+'</div></section>';
+  if(c.pending.length){
+    h+='<div class="sec"><h2>Still to come</h2><span class="meta">'+c.pending.length+' payday'+(c.pending.length>1?'s':'')+'</span></div><section class="glass card" style="padding:4px 16px"><div class="list">'
+     +c.pending.map(p=>{const late=p.day<todayDay;return '<div class="row"><span class="mono">'+esc(p.inc.name.trim().charAt(0).toUpperCase())+'</span><span class="grow"><span class="t">'+esc(p.inc.name)+'</span><br><span class="meta"'+(late?' style="color:var(--alert)"':'')+'>'+fmtD(p.day)+(late?' · not entered yet':'')+'</span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><button class="ghost sm" data-act="rcv-new" data-inc="'+p.inc.id+'" data-day="'+p.iso+'">Enter amount</button><button class="lnk" data-act="pay-skip" data-inc="'+p.inc.id+'" data-day="'+p.iso+'">No pay this time</button></span></div>'}).join('')+'</div></section>';
+  }
+  h+='<button class="metal" data-act="a-rcv" style="margin-top:14px">Add money in</button>';
+  h+='<div class="sec"><h2>Jobs</h2></div>';
+  if(!S.incomes.length)h+='<p class="empty">No jobs yet. Add each job and how it pays you.</p>';
+  else h+='<section class="glass card" style="padding:4px 16px"><div class="list">'+S.incomes.map(i=>{const np=nextPay(i),ni=nextInvoice(i);
+    return '<div class="row"><span class="mono">'+esc(i.name.trim().charAt(0).toUpperCase())+'</span><span class="grow"><span class="t">'+esc(i.name)+'</span><br><span class="meta">'+schedText(i)+'</span><br><span class="meta">'+(ni?'Next invoice '+fmtD(ni)+' · ':'')+(np?'next payday '+fmtD(np):'')+'</span><br><button class="lnk" data-edit="income" data-id="'+i.id+'">Edit</button><button class="lnk del" data-del="income" data-id="'+i.id+'">Delete</button></span></div>'}).join('')+'</div></section>';
+  h+='<button class="ghost" data-act="a-pay" style="margin-top:12px">Add job</button>';
+  h+='<p class="hint" style="text-align:center">Only money that has really come in counts, unless you set a job to a fixed amount.</p>';
   return h;
 }
 function ringSvg(pct,col){const r=34,C=2*Math.PI*r,o=C*(1-Math.min(1,Math.max(0,pct)));return '<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="'+r+'" stroke="var(--track)" stroke-width="7" fill="none"/><circle cx="42" cy="42" r="'+r+'" stroke="'+col+'" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+o.toFixed(1)+'" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="15" font-weight="550" fill="var(--text)">'+Math.round(pct*100)+'%</text></svg>'}
@@ -488,12 +523,25 @@ function openSheet(kind,id){
      +'<button class="metal full" type="submit">'+(eb?'Save changes':'Add bill')+'</button></form>';
   }
   if(kind==='pay'){
-    const ei=id?S.incomes.find(i=>i.id===id):null;
-    h='<h3>'+(ei?'Edit income':'Add income')+'</h3><form class="f" id="f-income" autocomplete="off"><div class="fld full"><label for="i-name">Name</label><input id="i-name" maxlength="60" required placeholder="Salary" value="'+(ei?esc(ei.name):'')+'"></div>'
-     +'<div class="fld"><label for="i-amt">Amount per payment (€)</label><input id="i-amt" inputmode="decimal" required placeholder="0,00" value="'+(ei?String(ei.amount).replace('.',','):'')+'"></div>'
-     +'<div class="fld"><label for="i-freq">Paid</label><select id="i-freq">'+Object.keys(FREQ).map(k=>'<option value="'+k+'"'+((ei?ei.freq===k:k==='fourweekly')?' selected':'')+'>'+FREQ[k]+'</option>').join('')+'</select></div>'
-     +'<div class="fld full"><label for="i-date">A pay day (any one, past or next)</label><input id="i-date" type="date" required value="'+(ei?ei.anchor:'')+'"></div>'
-     +'<button class="metal full" type="submit">'+(ei?'Save changes':'Add income')+'</button></form>';
+    const ei=id?S.incomes.find(i=>i.id===id):null,fq=ei?ei.freq:'fourweekly',inv=fq==='invoice';
+    h='<h3>'+(ei?'Edit job':'Add job')+'</h3><form class="f" id="f-income" autocomplete="off"><div class="fld full"><label for="i-name">Name</label><input id="i-name" maxlength="60" required placeholder="Job or client" value="'+(ei?esc(ei.name):'')+'"></div>'
+     +'<div class="fld full"><label for="i-freq">How it pays</label><select id="i-freq">'+Object.keys(FREQ).map(k=>'<option value="'+k+'"'+(fq===k?' selected':'')+'>'+FREQ[k]+'</option>').join('')+'</select></div>'
+     +'<div class="fld" id="i-everyw"'+(inv?'':' hidden')+'><label for="i-every">I send an invoice</label><select id="i-every">'+Object.keys(INV_EVERY).map(k=>'<option value="'+k+'"'+((ei?ei.every:28)==+k?' selected':'')+'>'+INV_EVERY[k]+'</option>').join('')+'</select></div>'
+     +'<div class="fld" id="i-termw"'+(inv?'':' hidden')+'><label for="i-term">Paid after (days)</label><input id="i-term" inputmode="numeric" value="'+(ei?ei.term:30)+'"></div>'
+     +'<div class="fld full"><label for="i-date" id="i-datel">'+(inv?'A day you send the invoice (any one)':'A payday (any one, past or next)')+'</label><input id="i-date" type="date" required value="'+(ei?ei.anchor:'')+'"></div>'
+     +'<label class="chk full"><input type="checkbox" id="i-fixed"'+(ei&&ei.fixed?' checked':'')+'> Same amount every payday (counts by itself)</label>'
+     +'<div class="fld full" id="i-amtw"'+(ei&&ei.fixed?'':' hidden')+'><label for="i-amt">Amount per payday (€)</label><input id="i-amt" inputmode="decimal" placeholder="0,00" value="'+(ei&&ei.fixed?String(ei.amount).replace('.',','):'')+'"></div>'
+     +'<button class="metal full" type="submit">'+(ei?'Save changes':'Add job')+'</button></form>';
+  }
+  if(kind==='rcv'){
+    let rec=null,inc='',pay='',date=isoOf(todayDay);
+    if(id&&id.startsWith('new:')){const p=id.split(':');inc=p[1];pay=p[2];date=pay<=isoOf(todayDay)?pay:isoOf(todayDay)}
+    else if(id){rec=S.received.find(x=>x.id===id);if(rec){inc=rec.inc;pay=rec.pay;date=rec.date}}
+    h='<h3>'+(rec?'Edit money in':'Money in')+'</h3><form class="f" id="f-rcv" autocomplete="off"><input type="hidden" id="r-pay" value="'+pay+'">'
+     +'<div class="fld full"><label for="r-inc">From</label><select id="r-inc">'+S.incomes.map(i=>'<option value="'+i.id+'"'+(inc===i.id?' selected':'')+'>'+esc(i.name)+'</option>').join('')+'<option value=""'+(inc===''&&S.incomes.length?'':'')+'>Other / one-off</option></select></div>'
+     +'<div class="fld"><label for="r-amt">Amount (€)</label><input id="r-amt" inputmode="decimal" required placeholder="0,00" value="'+(rec?String(rec.amount).replace('.',','):'')+'"></div>'
+     +'<div class="fld"><label for="r-date">Came in on</label><input id="r-date" type="date" required value="'+date+'"></div>'
+     +'<button class="metal full" type="submit">'+(rec?'Save changes':'Add')+'</button></form>';
   }
   if(kind==='goal'){
     const g=S.goals[id],label=id==='buffer'?'Buffer':'Savings';
@@ -539,10 +587,14 @@ function onClick(e){
     const id=t.dataset.id,kind=t.dataset.del;
     if(kind==='bill')S.bills=S.bills.filter(b=>b.id!==id);
     if(kind==='income')S.incomes=S.incomes.filter(i=>i.id!==id);
+    if(kind==='rcv')S.received=S.received.filter(x=>x.id!==id);
     if(kind==='spend')S.spending=S.spending.filter(s=>s.id!==id);
     persist();render();return}
   const a=t.dataset.act;if(!a)return;
   if(a.startsWith('a-'))openSheet(a.slice(2));
+  if(a==='rcv-new')openSheet('rcv','new:'+t.dataset.inc+':'+t.dataset.day);
+  if(a==='rcv-edit')openSheet('rcv',t.dataset.id);
+  if(a==='pay-skip'){S.skip[t.dataset.inc+'|'+t.dataset.day]=true;persist();render()}
   if(a==='togglePaid'){showPaid=!showPaid;render()}
   if(a==='allSpends'){allSpends=!allSpends;render()}
   if(a==='example')loadExample();
@@ -558,6 +610,7 @@ function onClick(e){
 }
 $('app').addEventListener('click',onClick);
 $('sheet').addEventListener('click',onClick);
+$('sheet').addEventListener('change',e=>{if(e.target.id==='i-freq'){const inv=e.target.value==='invoice';$('i-everyw').hidden=!inv;$('i-termw').hidden=!inv;$('i-datel').textContent=inv?'A day you send the invoice (any one)':'A payday (any one, past or next)'}if(e.target.id==='i-fixed')$('i-amtw').hidden=!e.target.checked});
 $('sheet').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
 document.addEventListener('click',e=>{if(menuOpen&&!e.target.closest('.plan-h')){menuOpen=false;render()}});
 $('sheet').addEventListener('change',e=>{if(e.target.id==='b-type'){const once=e.target.value==='once';$('b-dayw').hidden=once;$('b-datew').hidden=!once}});
@@ -582,10 +635,17 @@ $('sheet').addEventListener('submit',e=>{
     const i=S.bills.findIndex(b=>b.id===o.id);if(i>=0)S.bills[i]=o;else S.bills.push(o);
     if(type==='once'){const p=o.date.split('-');view={y:+p[0],m:+p[1]-1}}
   }
+  if(f.id==='f-rcv'){
+    const amt=num($('r-amt').value);if(!(amt>0)){$('r-amt').focus();return}if(!$('r-date').value){$('r-date').focus();return}
+    const rid=sheetId&&!sheetId.startsWith('new:')?sheetId:uid(),o={id:rid,inc:$('r-inc').value,date:$('r-date').value,pay:$('r-pay').value,amount:amt};
+    if(o.pay&&!S.incomes.some(i=>i.id===o.inc))o.pay='';
+    const j=S.received.findIndex(x=>x.id===rid);if(j>=0)S.received[j]=o;else S.received.push(o);
+    const p=o.date.split('-');view={y:+p[0],m:+p[1]-1};
+  }
   if(f.id==='f-income'){
-    const amt=num($('i-amt').value),name=$('i-name').value.trim();
-    if(!name){$('i-name').focus();return}if(!(amt>0)){$('i-amt').focus();return}if(!$('i-date').value){$('i-date').focus();return}
-    const o={id:sheetId||uid(),name,amount:amt,freq:$('i-freq').value,anchor:$('i-date').value};
+    const fixed=$('i-fixed').checked,amt=num($('i-amt').value),name=$('i-name').value.trim();
+    if(!name){$('i-name').focus();return}if(fixed&&!(amt>0)){$('i-amt').focus();return}if(!$('i-date').value){$('i-date').focus();return}
+    const o={id:sheetId||uid(),name,amount:fixed?amt:0,fixed,freq:$('i-freq').value,anchor:$('i-date').value,every:+$('i-every').value||28,term:Math.max(0,Math.round(num($('i-term').value)||30))};
     const j=S.incomes.findIndex(x=>x.id===o.id);if(j>=0)S.incomes[j]=o;else S.incomes.push(o);
   }
   if(f.id==='f-restore'){
@@ -604,7 +664,7 @@ new ResizeObserver(()=>drawChart()).observe(document.body);
 function loadExample(){
   const y=now.getFullYear(),m=now.getMonth(),D=dim(y,m),day=Math.min(fromDn(todayDay).getUTCDate(),D);
   const th=S.theme;
-  S={incomes:[{id:uid(),name:'Salary (example)',amount:2480,freq:'monthly',anchor:isoOf(dn(y,m,1))}],
+  S={incomes:[{id:uid(),name:'Salary (example)',amount:2480,fixed:true,freq:'monthly',anchor:isoOf(dn(y,m,1)),every:28,term:30},{id:uid(),name:'Shifts (example)',amount:0,fixed:false,freq:'invoice',anchor:isoOf(dn(y,m,1)-28),every:28,term:30}],received:[],skip:{},
      bills:[{id:uid(),name:'Rent (example)',amount:780,type:'monthly',day:1},{id:uid(),name:'Health insurance (example)',amount:145,type:'monthly',day:1},{id:uid(),name:'Internet (example)',amount:62,type:'monthly',day:3},{id:uid(),name:'Gym (example)',amount:30,type:'monthly',day:4,kind:'personal'},{id:uid(),name:'Phone (example)',amount:25,type:'monthly',day:Math.max(1,day-3)},{id:uid(),name:'Energy (example)',amount:120,type:'monthly',day:Math.min(D,day+2)},{id:uid(),name:'Fine (example)',amount:60,type:'once',date:isoOf(dn(y,m,Math.min(D,day+10)))}],
      plan:{fuel:140,groceries:320,buffer:150,savings:150},spending:[],paid:{},goals:{buffer:{target:1000,saved:640},savings:{target:1200,saved:410}},theme:th,period:'month',notify:S.notify||{on:true,days:2,hour:9}};
   S.bills.slice(0,3).forEach(b=>S.paid[b.id+'|'+ymKey(y,m)]=true);
@@ -673,7 +733,7 @@ async function testPush(btn){
     btn.textContent=j.devices?'Sent ✓ check your phone':'No device is set up yet'}catch(e){btn.textContent='Failed: '+(e.message||e)}
 }
 function settingsHtml(){
-  const n=S.notify||{on:true,days:2,hour:9},st={on:'<span style="color:var(--pos)">On for this device</span>',off:'Off for this device',denied:'<span style="color:var(--alert)">Blocked</span>: turn it on in iPhone Settings → WealthCheck → Notifications',install:'First add WealthCheck to your Home Screen: Share → Add to Home Screen, then open it from there',unsupported:'This browser cannot get notifications',unknown:'…'}[pushState];
+  const n=S.notify||{on:true,days:2,hour:9,askPay:false,invoice:false},st={on:'<span style="color:var(--pos)">On for this device</span>',off:'Off for this device',denied:'<span style="color:var(--alert)">Blocked</span>: turn it on in iPhone Settings → WealthCheck → Notifications',install:'First add WealthCheck to your Home Screen: Share → Add to Home Screen, then open it from there',unsupported:'This browser cannot get notifications',unknown:'…'}[pushState];
   const hours=Array.from({length:17},(_,i)=>i+6);
   const c=calc();
   return '<h3>Notifications</h3>'
@@ -682,15 +742,17 @@ function settingsHtml(){
    +(pushState==='off'?'<button class="metal full" data-act="n-enable" style="margin-bottom:12px">Turn on notifications</button>':'')
    +'<form class="f" autocomplete="off"><div class="fld"><label for="n-days">Remind me</label><select id="n-days">'+[0,1,2,3,5,7].map(d=>'<option value="'+d+'"'+(n.days===d?' selected':'')+'>'+(d?d+' day'+(d>1?'s':'')+' before':'Only on the day')+'</option>').join('')+'</select></div>'
    +'<div class="fld"><label for="n-hour">At</label><select id="n-hour">'+hours.map(h=>'<option value="'+h+'"'+(n.hour===h?' selected':'')+'>'+String(h).padStart(2,'0')+':00</option>').join('')+'</select></div>'
-   +'<div class="fld full"><label for="n-on">Reminders</label><select id="n-on"><option value="1"'+(n.on?' selected':'')+'>On: bills, due dates and paydays</option><option value="0"'+(n.on?'':' selected')+'>Off</option></select></div></form>'
+   +'<div class="fld full"><label for="n-on">Bill reminders</label><select id="n-on"><option value="1"'+(n.on?' selected':'')+'>On</option><option value="0"'+(n.on?'':' selected')+'>Off</option></select></div>'
+   +'<label class="chk full"><input type="checkbox" id="n-ask"'+(n.askPay?' checked':'')+'> On payday, ask me what came in</label>'
+   +'<label class="chk full"><input type="checkbox" id="n-inv"'+(n.invoice?' checked':'')+'> Remind me to send my invoices</label></form>'
    +(pushState==='on'?'<button class="ghost full" data-act="n-test" style="margin-top:12px">Send a test notification</button>':'')
    +'<h3 style="margin-top:22px">Account</h3><p class="meta" style="margin:0 0 12px">'+esc(session?session.user.email:'')+'</p>'
    +'<div class="rings"><button class="ghost" data-act="backup">Copy data</button><button class="ghost" data-act="restore">Restore data</button></div>'
    +'<button class="ghost full del" data-act="signout" style="margin-top:12px">Sign out</button>';
 }
 $('sheet').addEventListener('change',e=>{
-  if(!['n-days','n-hour','n-on'].includes(e.target.id))return;
-  S.notify={on:$('n-on').value==='1',days:+$('n-days').value,hour:+$('n-hour').value};persist();
+  if(!['n-days','n-hour','n-on','n-ask','n-inv'].includes(e.target.id))return;
+  S.notify={on:$('n-on').value==='1',days:+$('n-days').value,hour:+$('n-hour').value,askPay:$('n-ask').checked,invoice:$('n-inv').checked};persist();
 });
 $('sheet').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const a=t.dataset.act;
