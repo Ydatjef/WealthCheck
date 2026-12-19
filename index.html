@@ -713,7 +713,7 @@ $('g-form').addEventListener('submit',async e=>{
     if(mode==='up'){const {error}=await sb.auth.signUp({email,password});if(error)throw error}
     const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
     session=data.session;gate(false);await pull();await readPush();
-  }catch(err){const m=String(err.message||err);$('g-msg').textContent=/closed/i.test(m)?'This app already has its owner. Sign in instead.':/Invalid login/i.test(m)?'Wrong email or password.':/at least/i.test(m)?'Password needs at least 6 characters.':m}
+  }catch(err){const m=String(err.message||err);$('g-msg').textContent=/closed/i.test(m)?'This email is not approved for WealthCheck.':/Invalid login/i.test(m)?'Wrong email or password.':/at least/i.test(m)?'Password needs at least 6 characters.':m}
   finally{$('g-go').disabled=false}
 });
 (async()=>{
