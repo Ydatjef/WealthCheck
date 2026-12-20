@@ -71,7 +71,7 @@ async function open(){
  var innerDone=inner.animate([{transform:'rotateX(-90deg)'},{transform:'rotateX(0deg)'}],{duration:420,easing:'cubic-bezier(.15,.45,.3,1)',fill:'forwards'}).finished;
  if(state!=='opening')return;
  // geometry: everything in the envelope's own (tilted) frame
- var W=innerWidth,Hh=innerHeight,ew=envs[0].offsetWidth,eh=envs[0].offsetHeight,rb=envs[0].getBoundingClientRect(),
+ var W=B.offsetWidth||innerWidth,Hh=B.offsetHeight||innerHeight,ew=envs[0].offsetWidth,eh=envs[0].offsetHeight,rb=envs[0].getBoundingClientRect(),
   ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,
   k=ew*.86/W,cardH=Math.min(eh*1.32,Hh*k),lxl=-ew*.43;
  function toScreen(x,y,th){return [ox+x*Math.cos(th)-y*Math.sin(th),oy+x*Math.sin(th)+y*Math.cos(th)]}
@@ -192,7 +192,8 @@ A.addEventListener('click',anyTap);T.addEventListener('click',anyTap);
 .bar i{display:block;height:100%;border-radius:2px}
 .grp{font-size:11px;letter-spacing:.14em;color:var(--mut);display:flex;justify-content:space-between;margin:14px 0 2px}
 html.wc-splash{height:100%;overflow:hidden}
-html.wc-splash body{position:relative;z-index:101;height:100vh;overflow:hidden;clip-path:inset(0 0 100% 0);transform-origin:0 0}
+html.wc-splash body{box-sizing:border-box}
+html.wc-splash body{position:relative;z-index:101;height:100%;min-height:0;margin:0;overflow:hidden;clip-path:inset(0 0 100% 0);transform-origin:0 0}
 .wc-sp{position:fixed;inset:0;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #splash{z-index:100;background:#140b05}
 #splash-top{z-index:102;pointer-events:none}
