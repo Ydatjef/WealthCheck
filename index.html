@@ -91,6 +91,7 @@ async function open(){
  var cast=document.createElement('i');cast.className='sp-cast';botP.firstChild.appendChild(cast);
  var crease=document.createElement('i');crease.className='sp-crease';botP.appendChild(crease);
  var fbShade=document.createElement('i');fbShade.className='sp-shade';fbTop.appendChild(fbShade);
+ var edge=document.createElement('i');edge.className='sp-edge';topP.appendChild(edge);   // the flap's free edge: you see the sheet end, so it reads as solid paper
  var psh=document.createElement('div');psh.className='sp-pshadow';T.insertBefore(psh,T.querySelector('.sp-hint'));
  A.appendChild(stage);   // under the envelope's front while it is inside
  var FOLD=-178;
@@ -101,8 +102,11 @@ async function open(){
   topP.style.transform='perspective('+(1500/f.s).toFixed(0)+'px) rotateX('+f.fold.toFixed(2)+'deg)';   // its own depth; drawn over the bottom half
   var back=Math.abs(f.fold)>90;   // past 90° you look at the outside of the top half: the letterhead
   faTop.style.visibility=back?'hidden':'visible';fbTop.style.visibility=back?'visible':'hidden';
-  shade.style.opacity=(sd*.42).toFixed(3);fbShade.style.opacity=(sd*.3).toFixed(3);
-  cast.style.opacity=(Math.abs(f.fold)>1?sd*.9:0).toFixed(3);   // the lifted flap shades the bottom half near the fold
+  shade.style.opacity=(sd*.3).toFixed(3);fbShade.style.opacity=(sd*.1).toFixed(3);
+  // shadow of the flap on the inside: right under its free edge while it hangs over the bottom half, at the fold once it is up
+  var a=Math.abs(f.fold),edgeY=a>90?-Math.cos(a*Math.PI/180)*Hh/2:0;
+  cast.style.transform='translateY('+edgeY.toFixed(1)+'px)';cast.style.opacity=(a>1?(a>90?Math.min(1,sd*1.4):sd*.7):0).toFixed(3);
+  edge.style.height=(5/f.s).toFixed(1)+'px';
   crease.style.opacity=(f.crease==null?(Math.abs(f.fold)<178?1:0):f.crease).toFixed(3);
   topP.style.borderRadius=r+'px '+r+'px 0 0';botP.style.borderRadius='0 0 '+r+'px '+r+'px';
   var open=Math.min(1,Math.max(0,1-Math.abs(f.fold)/180)),up=Hh/2*open;
@@ -276,7 +280,8 @@ html.wc-splash body{position:relative;z-index:101;height:100%;min-height:0;margi
 .sp-fa,.sp-fb{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
 .sp-fa{background:#0A0705}.sp-fb{background:#F2EAD8 url(letter.webp) 0 0 no-repeat;transform:scaleY(-1)}
 .sp-shade{position:absolute;inset:0;background:#1e1205;opacity:0;pointer-events:none;display:block}
-.sp-cast{position:absolute;left:0;right:0;top:0;height:55%;background:linear-gradient(rgba(8,4,0,.75),rgba(8,4,0,0));opacity:0;pointer-events:none;display:block;z-index:2}
+.sp-cast{position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(rgba(6,3,0,.8),rgba(6,3,0,.35) 30%,rgba(6,3,0,0));opacity:0;pointer-events:none;display:block;z-index:2}
+.sp-edge{position:absolute;left:0;right:0;top:0;height:5px;background:linear-gradient(#fffdf6,#e9dfca 60%,#cbbd9f);display:block;z-index:4;pointer-events:none}
 .sp-crease{position:absolute;left:0;right:0;top:-1px;height:4px;background:linear-gradient(rgba(0,0,0,.35),rgba(255,248,230,.10) 50%,rgba(0,0,0,.2));opacity:0;pointer-events:none;display:block;z-index:3}
 .sp-clone,.sp-clone *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .sp-clone{position:absolute;left:0;transform:translateZ(0);overflow:hidden;color:var(--text);font:15px/1.5 Geist,system-ui,sans-serif;font-feature-settings:"tnum";pointer-events:none;text-align:left}
