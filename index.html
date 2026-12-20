@@ -20,6 +20,7 @@
 :root{--bg:#0A0705;--text:#F1ECE3;--mut:#958E82;--card:rgba(255,248,235,.035);--border:rgba(255,248,235,.09);--track:rgba(255,248,235,.07);--hi:rgba(255,255,255,.05);--q:#D6C595;--btn:#C9A45C;--bt:#16120B;--alert:#FF5C6C;--seal:#1A0B0E;--pos:#7FD6A8;--sheet:#14110D;--m1:#A8843F;--m2:#E8D49A;--m3:#B8924A;--m4:#F4E6B8;--c1:#E2B85A;--c2:#6A9BE0;--c3:#4FB58A;--c4:#57C6D3;--c5:#A07BE0;--c6:#D27FD0}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{background:#000}
+[hidden]{display:none!important}
 body{margin:0;color:var(--text);font:15px/1.5 Geist,system-ui,sans-serif;font-feature-settings:"tnum";overflow-x:clip;min-height:100vh}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
@@ -48,7 +49,15 @@ function dust(){var e=envs[0].getBoundingClientRect(),y=e.bottom-e.height*.15;
   d.style.left=x+'px';d.style.top=(y+Math.random()*10)+'px';d.style.setProperty('--dx',(side*(14+Math.random()*46))+'px');d.style.setProperty('--dy',(-6-Math.random()*26)+'px');
   d.style.animation='sp-dust '+(.7+Math.random()*.6)+'s cubic-bezier(.2,.6,.3,1) forwards';T.appendChild(d)}}
 var wantOpen=false;
-function settled(){if(state!=='intro')return;state='ready';if(wantOpen){open();return}cls('ready',true)}
+var shot=null,shotP=null;
+function capture(){if(shotP)return shotP;shotP=new Promise(function(res){
+ function run(){try{window.html2canvas(B,{backgroundColor:'#0A0705',scale:Math.min(2,devicePixelRatio||1),width:B.offsetWidth||innerWidth,height:B.offsetHeight||innerHeight,x:0,y:0,scrollX:0,scrollY:0,windowWidth:innerWidth,windowHeight:innerHeight,logging:false,useCORS:true,
+   onclone:function(d){d.documentElement.classList.remove('wc-splash');var b=d.body;b.style.clipPath='none';b.style.height=(B.offsetHeight||innerHeight)+'px';b.style.overflow='hidden'},
+   ignoreElements:function(el){return el.id==='splash'||el.id==='splash-top'}})
+  .then(function(c){c.toBlob(function(bl){shot=bl?URL.createObjectURL(bl):null;res(shot)},'image/jpeg',.9)}).catch(function(){res(null)})}catch(e){res(null)}}
+ if(window.html2canvas)run();else{var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';sc.onload=run;sc.onerror=function(){res(null)};document.head.appendChild(sc)}
+});return shotP}
+function settled(){if(state!=='intro')return;state='ready';capture();if(wantOpen){open();return}cls('ready',true)}
 function go(){if(A.classList.contains('go'))return;cls('go',true);if(calm){settled();return}setTimeout(dust,756);setTimeout(settled,2300)}
 var lt=new Image();lt.src='letter.webp';var bg=new Image();bg.onload=go;bg.onerror=go;bg.src='table.jpg';setTimeout(go,1200);
 var ease={io:function(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2},out:function(t){return 1-Math.pow(1-t,3)},inn:function(t){return t*t*t}};
@@ -72,13 +81,16 @@ async function open(){
  if(state!=='opening')return;
  // ---- the letter: a sheet the size of the screen, folded in three, built from bands so it can fold and bend ----
  var W=B.offsetWidth||innerWidth,Hh=B.offsetHeight||innerHeight,ew=envs[0].offsetWidth,eh=envs[0].offsetHeight,rb=envs[0].getBoundingClientRect(),
-  ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,N=24,P=N/3,
-  k=Math.min(ew*.86/W,eh*.86/(Hh/3));   // folded, it fits the envelope like a real letter
+  ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,N=24,P=N/2,
+  k=Math.min(ew*.74/W,eh*1.25/(Hh/2));   // folded once, like an A4 letter; the top peeks out of the open envelope
  function toScreen(x,y){return [ox+x*Math.cos(th0)-y*Math.sin(th0),oy+x*Math.sin(th0)+y*Math.cos(th0)]}
+ // the letter is your home screen, printed on paper (falls back to the letterhead if the picture could not be made)
+ var img=await Promise.race([capture(),wait(900).then(function(){return shot})]);if(state!=='opening')return;
+ var IMG=img?'url(grain.png),url('+img+')':'url(letter.webp)',BS=img?'128px 128px,100% auto':'100% auto';
  var stage=document.createElement('div');stage.className='sp-stage';
  var paper=document.createElement('div');paper.className='sp-paper';paper.style.width=W+'px';paper.style.height=Hh+'px';stage.appendChild(paper);
  var strips=[],par=paper,sh=Hh/N;for(var n=0;n<N;n++){var d=document.createElement('div');d.className='sp-s';par.appendChild(d);strips.push(d);par=d;
-  d.style.height=(sh+1.5)+'px';d.style.top=n?sh+'px':'0';d.style.backgroundSize='100% 100%,100% auto';d.style.backgroundPosition='0 0,0 '+(-n*sh)+'px'}
+  d.style.height=(sh+1.5)+'px';d.style.top=n?sh+'px':'0';d.style.backgroundSize='100% 100%,'+BS;d.style.backgroundPosition='0 0,'+(img?'0 0,':'')+'0 '+(-n*sh)+'px'}
  var psh=document.createElement('div');psh.className='sp-pshadow';T.insertBefore(psh,T.querySelector('.sp-hint'));
  A.appendChild(stage);   // under the envelope's front while it is inside
  // one frame: x,y = screen spot of the top centre; f1,f2 = the two folds (181.5 / -183 = folded, 0 = open); sag = soft bend in degrees
@@ -87,28 +99,28 @@ async function open(){
   paper.style.transform='translate3d('+(f.x-W/2)+'px,'+f.y+'px,0) rotateZ('+f.rz+'deg) rotateX('+f.rx+'deg) scale('+f.s+')';
   var cum=f.rx;
   for(var n=0;n<N;n++){var u=n/(N-1),a=n?f.sag*u*2/N:0;
-   if(n===P)a+=f.f1;if(n===2*P)a+=f.f2;
+   if(n===P)a+=f.f1;
    cum+=a;var st=strips[n].style,c=cum*Math.PI/180,face=Math.sin(c),
     lit=face>0?'rgba(255,250,240,'+Math.min(.25,face*.25).toFixed(3)+')':'rgba(40,25,5,'+Math.min(.22,-face*.22).toFixed(3)+')';
    st.transform='rotateX('+a.toFixed(3)+'deg)';
    // a panel folded behind the one in front is simply not drawn (no guessing by the browser about which flat layer is in front)
-   st.visibility=(n>=P&&Math.abs(f.f1)>95)||(n>=2*P&&(Math.abs(f.f1)>95||Math.abs(f.f2)>95))?'hidden':'visible';
-   st.backgroundImage='linear-gradient('+lit+','+lit+'),url(letter.webp)';
+   st.visibility=n>=P&&Math.abs(f.f1)>95?'hidden':'visible';
+   st.backgroundImage='linear-gradient('+lit+','+lit+'),'+IMG;
    st.borderRadius=n===0?r+'px '+r+'px 0 0':n===N-1?'0 0 '+r+'px '+r+'px':'0'}
   var fh=f.vis*Hh;   // how much of the sheet's length is showing (folded = a third)
   psh.style.width=W+'px';psh.style.height=fh+'px';psh.style.borderRadius=r+'px';
   psh.style.transform='translate('+(f.x-W/2+f.sd.dx)+'px,'+(f.y+f.sd.dy)+'px) rotate('+f.rz+'deg) scale('+f.s*(1+f.sd.grow)+')';
   psh.style.filter='blur('+f.sd.blur+'px)';psh.style.opacity=f.sd.a}
  function sstep(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
- var F1=176,F2=-171.5,PH=Hh/3*k;   // folded height on screen
+ var F1=176,F2=0,PH=Hh/2*k;   // folded height on screen
  var yIn=eh*.47-PH,yOut=-eh/2-PH-10;   // resting on the bottom of the pocket / just clear of the envelope
  var rest={dx:4,dy:5,grow:0,blur:5,a:.45};
- draw({x:toScreen(0,yIn)[0],y:toScreen(0,yIn)[1],rz:-2.6,rx:0,s:k,f1:F1,f2:F2,sag:0,rad:3,vis:1/3,sd:rest});psh.style.opacity=0;
+ draw({x:toScreen(0,yIn)[0],y:toScreen(0,yIn)[1],rz:-2.6,rx:0,s:k,f1:F1,f2:F2,sag:0,rad:3,vis:1/2,sd:rest});psh.style.opacity=0;
  await innerDone;await wait(200);if(state!=='opening')return;
  // 1) drawn up out of the envelope: slow start against the friction, then smooth
  var slide=function(t){return t<.2?2.5*t*t:1-Math.pow(1-t,2.4)*(1-.1)/Math.pow(.8,2.4)*Math.pow(.8,2.4)};
  await tween(900,function(t){var p=ease.io(t),q=toScreen(Math.sin(Math.PI*t)*3,lerp(yIn,yOut,p));
-  draw({x:q[0],y:q[1],rz:-2.6+Math.sin(Math.PI*t)*.6,rx:-3*Math.sin(Math.PI*t),s:k,f1:F1,f2:F2,sag:0,rad:3,vis:1/3,sd:{dx:4,dy:5,grow:0,blur:5,a:0}})});
+  draw({x:q[0],y:q[1],rz:-2.6+Math.sin(Math.PI*t)*.6,rx:-3*Math.sin(Math.PI*t),s:k,f1:F1,f2:F2,sag:0,rad:3,vis:1/2,sd:{dx:4,dy:5,grow:0,blur:5,a:0}})});
  if(state!=='opening')return;
  // 2) lifted towards you: it unfolds (middle third, then the bottom third), comes flat and lands on the screen;
  //    on the way the home screen appears on the paper, so the letter itself becomes the app
@@ -117,15 +129,15 @@ async function open(){
  B.style.transition='none';B.style.clipPath='none';B.style.transformOrigin='50% 0';B.style.zIndex=103;B.style.opacity=0;
  await tween(1700,function(t){
   var p=ease.io(t),
-   o1=sstep(.0,.42,t),o2=sstep(.22,.62,t),
-   f1=F1*(1-o1),f2=F2*(1-o2),
+   o1=sstep(.02,.5,t),o2=o1,
+   f1=F1*(1-o1),f2=0,
    open=sstep(.55,.95,t),
    sag=-10*Math.sin(Math.PI*Math.min(1,t/.75))*(1-open),        // a light droop while it is held at the top
    rx=6*Math.sin(Math.PI*Math.min(1,t/.7)),
    s=lerp(k,1,p),x=lerp(x0,W/2,p),y=lerp(yy0,0,p),
    rz=lerp(-2.6,0,p),
-   vis=1/3+(2/3)*(.5*o1+.5*o2),hgt=Math.sin(Math.PI*Math.min(1,p*1.2)),
-   app=sstep(.5,.9,t);
+   vis=.5+.5*o1,hgt=Math.sin(Math.PI*Math.min(1,p*1.2)),
+   app=img?sstep(.9,1,t):sstep(.5,.9,t);
   draw({x:x,y:y,rz:rz,rx:rx,s:s,f1:f1,f2:f2,sag:sag,rad:lerp(3,0,p),vis:vis,
    sd:{dx:6+22*hgt,dy:8+38*hgt,grow:.03*hgt,blur:6+18*hgt,a:(.3-.08*hgt)*(1-app)}});
   B.style.transform='translate('+(x-W/2)+'px,'+y+'px) rotate('+rz+'deg) scale('+s+')';
@@ -480,7 +492,7 @@ function calc(y=view.y,m=view.m){
   S.bills.forEach(b=>{
     let day=null;
     if(b.type==='once'){if(b.date&&b.date.slice(0,7)===ym)day=parseISO(b.date)}
-    else day=dn(y,m,Math.min(b.day||1,dim(y,m)));
+    else if(!(b.start&&ym<b.start.slice(0,7)))day=dn(y,m,Math.min(b.day||1,dim(y,m)));
     if(day!==null){const key=b.id+'|'+ym;bills.push({b,day,key,paid:!!S.paid[key]})}
   });
   bills.sort((a,b)=>a.day-b.day);
@@ -700,6 +712,7 @@ function openSheet(kind,id){
      +'<div class="fld"><label for="b-type">How often</label><select id="b-type"><option value="monthly"'+(once?'':' selected')+'>Every month</option><option value="once"'+(once?' selected':'')+'>One time</option></select></div>'
      +'<div class="fld full"><label for="b-kind">Counts as</label><select id="b-kind"><option value="committed"'+(eb&&eb.kind==='personal'?'':' selected')+'>Committed (rent, insurance, fines…)</option><option value="personal"'+(eb&&eb.kind==='personal'?' selected':'')+'>Personal (gym, streaming, subscriptions…)</option></select></div>'
      +'<div class="fld full" id="b-dayw"'+(once?' hidden':'')+'><label for="b-day">Day of the month (1–31)</label><input id="b-day" type="number" min="1" max="31" inputmode="numeric" value="'+(eb&&!once?eb.day:'')+'"></div>'
+     +'<div class="fld full" id="b-startw"'+(once?' hidden':'')+'><label for="b-start">First payment (leave empty if it’s already running)</label><input id="b-start" type="date" value="'+(eb&&eb.start?eb.start:'')+'"></div>'
      +'<div class="fld full" id="b-datew"'+(once?'':' hidden')+'><label for="b-date">Due date</label><input id="b-date" type="date" value="'+(eb&&eb.date?eb.date:'')+'"></div>'
      +'<button class="metal full" type="submit">'+(eb?'Save changes':'Add bill')+'</button></form>';
   }
@@ -810,7 +823,8 @@ $('sheet').addEventListener('click',onClick);
 $('sheet').addEventListener('change',e=>{if(e.target.id==='i-freq'){const inv=e.target.value==='invoice';$('i-everyw').hidden=!inv;$('i-termw').hidden=!inv;$('i-datel').textContent=inv?'A day you send the invoice (any one)':'A payday (any one, past or next)'}if(e.target.id==='i-fixed')$('i-amtw').hidden=!e.target.checked});
 $('sheet').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
 document.addEventListener('click',e=>{if(menuOpen&&!e.target.closest('.plan-h')){menuOpen=false;render()}});
-$('sheet').addEventListener('change',e=>{if(e.target.id==='b-type'){const once=e.target.value==='once';$('b-dayw').hidden=once;$('b-datew').hidden=!once}});
+$('sheet').addEventListener('change',e=>{if(e.target.id==='b-type'){const once=e.target.value==='once';$('b-dayw').hidden=once;$('b-startw').hidden=once;$('b-datew').hidden=!once}
+  if(e.target.id==='b-start'&&e.target.value){$('b-day').value=+e.target.value.slice(8,10)}});
 $('app').addEventListener('change',e=>{
   const m=e.target.id&&e.target.id.match(/^p-(fuel|groceries|buffer|savings)$/);
   if(m&&S.mode[m[1]]==='pct'){const v=num(e.target.value);S.pct[m[1]]=Math.max(0,Math.min(100,v>0?Math.round(v*10)/10:0));persist();render();return}
@@ -829,9 +843,10 @@ $('sheet').addEventListener('submit',e=>{
     if(!name){$('b-name').focus();return}if(!(amt>0)){$('b-amt').focus();return}
     const o={id:sheetId||uid(),name,amount:amt,type,kind:$('b-kind').value==='personal'?'personal':'committed'};
     if(type==='once'){if(!$('b-date').value){$('b-date').focus();return}o.date=$('b-date').value}
-    else{const d=parseInt($('b-day').value,10);if(!(d>=1&&d<=31)){$('b-day').focus();return}o.day=d}
+    else{const st=$('b-start').value;let d=parseInt($('b-day').value,10);if(!(d>=1&&d<=31)&&st)d=+st.slice(8,10);if(!(d>=1&&d<=31)){$('b-day').focus();return}o.day=d;if(st)o.start=st}
     const i=S.bills.findIndex(b=>b.id===o.id);if(i>=0)S.bills[i]=o;else S.bills.push(o);
     if(type==='once'){const p=o.date.split('-');view={y:+p[0],m:+p[1]-1}}
+    else if(o.start&&o.start.slice(0,7)>ymKey(view.y,view.m)){const p=o.start.split('-');view={y:+p[0],m:+p[1]-1}}
   }
   if(f.id==='f-rcv'){
     const amt=num($('r-amt').value);if(!(amt>0)){$('r-amt').focus();return}if(!$('r-date').value){$('r-date').focus();return}
