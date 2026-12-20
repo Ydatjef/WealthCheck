@@ -407,13 +407,14 @@ const monthName=(y,m)=>new Date(Date.UTC(y,m,1)).toLocaleDateString('en-GB',{mon
 const mOnly=(y,m)=>monthName(y,m).split(' ')[0];
 
 /* ---------- state ---------- */
-function blank(){return {incomes:[],received:[],skip:{},bills:[],plan:{fuel:0,groceries:0,buffer:0,savings:0},pct:{buffer:null,savings:null},spending:[],paid:{},goals:{buffer:{target:0,saved:0},savings:{target:0,saved:0}},theme:'sovereign',period:'month',notify:{on:true,days:2,hour:9,askPay:false,invoice:false}}}
+function blank(){return {incomes:[],received:[],skip:{},bills:[],plan:{fuel:0,groceries:0,buffer:0,savings:0},pct:{buffer:null,savings:null},extra:[],spending:[],paid:{},goals:{buffer:{target:0,saved:0},savings:{target:0,saved:0}},theme:'sovereign',period:'month',notify:{on:true,days:2,hour:9,askPay:false,invoice:false}}}
 function norm(o){const b=blank();if(!o||typeof o!=='object')return b;
   b.incomes=(Array.isArray(o.incomes)?o.incomes:[]).filter(i=>i&&i.id).map(i=>({id:i.id,name:String(i.name||'Income'),freq:FREQ[i.freq]?i.freq:'fourweekly',anchor:i.anchor||'',fixed:!!i.fixed,amount:num(i.amount)||0,every:[7,14,28].includes(+i.every)?+i.every:28,term:Math.max(0,Math.min(120,Math.round(num(i.term)||30)))}));
   b.received=(Array.isArray(o.received)?o.received:[]).filter(x=>x&&x.id&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')&&num(x.amount)>0).map(x=>({id:x.id,inc:x.inc||'',date:x.date,pay:x.pay||'',amount:num(x.amount)}));b.bills=Array.isArray(o.bills)?o.bills:[];
   b.skip=o.skip&&typeof o.skip==='object'?o.skip:{};b.spending=Array.isArray(o.spending)?o.spending:[];b.paid=o.paid&&typeof o.paid==='object'?o.paid:{};
   if(o.plan)['fuel','groceries','buffer','savings'].forEach(k=>{b.plan[k]=num(o.plan[k])||0});
   if(o.pct)['buffer','savings'].forEach(k=>{const v=o.pct[k];b.pct[k]=v===null||v===undefined||v===''?null:Math.max(0,Math.min(100,num(v)||0))});
+  b.extra=(Array.isArray(o.extra)?o.extra:[]).filter(x=>x&&x.id&&(x.k==='buffer'||x.k==='savings')&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')&&num(x.amount)>0).map(x=>({id:x.id,k:x.k,date:x.date,amount:num(x.amount)}));
   if(o.goals)['buffer','savings'].forEach(k=>{const g=o.goals[k]||{};b.goals[k]={target:num(g.target)||0,saved:num(g.saved)||0,by:/^\d{4}-\d{2}-\d{2}$/.test(g.by||'')?g.by:''}});
   if(THEMES.some(t=>t.id===o.theme))b.theme=o.theme;
   if(PER[o.period])b.period=o.period;
@@ -479,13 +480,14 @@ function calc(y=view.y,m=view.m){
   const open=bills.filter(x=>!x.paid),late=open.filter(x=>x.day<todayDay),upcoming=open.filter(x=>x.day>=todayDay),paid=bills.filter(x=>x.paid);
   const openTotal=open.reduce((s,x)=>s+x.b.amount,0),paidTotal=paid.reduce((s,x)=>s+x.b.amount,0);
   const pa={};['fuel','groceries','buffer','savings'].forEach(k=>{const pc=S.pct&&S.pct[k];pa[k]=pc!==null&&pc!==undefined?Math.round(income*pc)/100:S.plan[k]});
+  const base=Object.assign({},pa);const extras=(S.extra||[]).filter(x=>x.date.slice(0,7)===ym);extras.forEach(x=>{pa[x.k]+=x.amount});
   const planSum=pa.fuel+pa.groceries+pa.buffer+pa.savings;
   const personal=income-billsTotal-planSum;
   const spends=S.spending.filter(s=>s.date.slice(0,7)===ym);
   const spent=spends.reduce((s,x)=>s+x.amount,0);
   const isNow=(y===now.getFullYear()&&m===now.getMonth());
   const daysLeft=isNow?dim(y,m)-fromDn(todayDay).getUTCDate()+1:0;
-  return {pa,ym,pays,recs,fixedPays,pending,income,bills,billsTotal,persBills,comBills,open,late,upcoming,paid,openTotal,paidTotal,planSum,personal,spends,spent,left:personal-spent,isNow,daysLeft};
+  return {pa,base,extras,ym,pays,recs,fixedPays,pending,income,bills,billsTotal,persBills,comBills,open,late,upcoming,paid,openTotal,paidTotal,planSum,personal,spends,spent,left:personal-spent,isNow,daysLeft};
 }
 
 /* ---------- views ---------- */
@@ -648,6 +650,7 @@ function vPlan(c){
   let h='<div class="plan-h">Set aside every <button class="per" id="perBtn" aria-haspopup="menu" aria-expanded="'+menuOpen+'">'+PER[S.period][0].toLowerCase()+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>'
    +(menuOpen?'<div class="menu" role="menu">'+Object.keys(PER).map(k=>'<button role="menuitemradio" aria-checked="'+(S.period===k)+'" data-per="'+k+'">'+PER[k][0]+'</button>').join('')+'</div>':'')+'</div>';
   h+='<section class="glass card" style="padding:4px 16px">'+stepRow('fuel','Fuel','Petrol for the car')+stepRow('groceries','Groceries','Food at home')+stepRow('buffer','Buffer','For surprises')+stepRow('savings','Savings','To keep')+'</section>';
+  h+=(c.extras.length?'<section class="glass card" style="padding:4px 16px;margin-top:12px"><div class="list">'+c.extras.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>'<div class="row"><span class="grow"><span class="t">Extra to '+(x.k==='buffer'?'Buffer':'Savings')+'</span><br><span class="meta">'+fmtD(parseISO(x.date))+'</span><br><button class="lnk del" data-del="extra" data-id="'+x.id+'">Delete</button></span><span class="amt num">'+money(x.amount)+'</span></div>').join('')+'</div></section>':'')+'<button class="ghost" data-act="a-extra" style="margin-top:12px">Put extra aside this payday</button>';
   h+='<section class="glass left"><p class="meta" style="margin:0">Left for personal spending in '+mOnly(view.y,view.m)+'</p><p class="big'+(c.personal<0?' over':'')+'" id="p-left">'+mh(c.personal)+'</p><p class="meta num" id="p-math" style="margin:0">'+money(c.income)+' in − '+money(c.billsTotal)+' bills − '+money(c.planSum)+' set aside</p></section>';
   const g=S.goals;
   const ring=(k,label,col)=>{const x=g[k];const pct=x.target>0?x.saved/x.target:0;return '<button class="glass rg" data-act="goal-'+k+'">'+ringSvg(pct,col)+'<span class="t" style="display:block">'+label+'</span><span class="meta num">'+(x.target>0?money(x.saved).replace(/,00$/,'')+' of '+money(x.target).replace(/,00$/,''):'Tap to set a goal')+'</span>'+(goalPace(k)?'<span class="meta gl" style="display:block">'+goalPace(k)+'</span>':'')+'</button>'};
@@ -707,10 +710,18 @@ function openSheet(kind,id){
      +'<div class="fld"><label for="r-date">Came in on</label><input id="r-date" type="date" required value="'+date+'"></div>'
      +'<button class="metal full" type="submit">'+(rec?'Save changes':'Add')+'</button></form>';
   }
+  if(kind==='extra'){
+    h='<h3>Put extra aside</h3><p class="meta" style="margin:0 0 10px">A one-off amount on top of your usual set-aside, for a payday where you can save more.</p><form class="f" id="f-extra" autocomplete="off">'
+     +'<div class="fld full"><label for="x-k">Into</label><select id="x-k"><option value="savings">Savings</option><option value="buffer">Buffer</option></select></div>'
+     +'<div class="fld"><label for="x-amt">Amount (€)</label><input id="x-amt" inputmode="decimal" required placeholder="0,00"></div>'
+     +'<div class="fld"><label for="x-date">Date</label><input id="x-date" type="date" required value="'+isoOf(todayDay)+'"></div>'
+     +'<label class="fld full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="x-goal" checked style="width:auto;height:auto"> Also add it to the goal’s saved amount</label>'
+     +'<button class="metal full" type="submit">Put aside</button></form>';
+  }
   if(kind==='goal'){
     const g=S.goals[id],label=id==='buffer'?'Buffer':'Savings';
     h='<h3>'+label+' goal</h3><form class="f" id="f-goal" autocomplete="off"><div class="fld"><label for="g-target">Goal (€)</label><input id="g-target" inputmode="decimal" value="'+(g.target?String(g.target).replace('.',','):'')+'" placeholder="1.000"></div><div class="fld"><label for="g-saved">Saved so far (€)</label><input id="g-saved" inputmode="decimal" value="'+(g.saved?String(g.saved).replace('.',','):'')+'" placeholder="0"></div><div class="fld full"><label for="g-by">Reach it by (optional)</label><input id="g-by" type="date" value="'+(g.by||'')+'"></div>'
-     +(calc().pa[id]>0?'<button type="button" class="ghost full" data-act="goal-add">Add this month’s '+money(calc().pa[id])+' to saved</button>':'')+'<button class="metal full" type="submit">Save</button></form>';
+     +(calc().base[id]>0?'<button type="button" class="ghost full" data-act="goal-add">Add this month’s '+money(calc().base[id])+' to saved</button>':'')+'<button class="metal full" type="submit">Save</button></form>';
   }
   if(kind==='backup'){
     h='<h3>Copy data</h3><p class="meta" style="margin:0 0 10px">This is all your data as one block of text. Copy it and keep it safe, or paste it into the WealthCheck app with Restore data.</p><textarea id="bk-out" class="bk" readonly>'+esc(JSON.stringify(S))+'</textarea><button class="metal full" type="button" data-act="bk-copy">Copy</button>';
@@ -755,6 +766,7 @@ function onClick(e){
     if(kind==='income')S.incomes=S.incomes.filter(i=>i.id!==id);
     if(kind==='rcv')S.received=S.received.filter(x=>x.id!==id);
     if(kind==='spend')S.spending=S.spending.filter(s=>s.id!==id);
+    if(kind==='extra')S.extra=S.extra.filter(x=>x.id!==id);
     persist();render();return}
   const a=t.dataset.act;if(!a)return;
   if(a.startsWith('a-'))openSheet(a.slice(2));
@@ -770,7 +782,7 @@ function onClick(e){
   if(a==='bk-copy'){const ta=$('bk-out');ta.select();ta.setSelectionRange(0,ta.value.length);let ok=false;try{ok=document.execCommand('copy')}catch(x){}
     const done=()=>{t.textContent='Copied ✓'};if(navigator.clipboard&&!ok)navigator.clipboard.writeText(ta.value).then(done,()=>{t.textContent='Select the text and copy it by hand'});else if(ok)done()}
   if(a.startsWith('goal-')&&a!=='goal-add')openSheet('goal',a.slice(5));
-  if(a==='goal-add'){const k=sheetId;$('g-saved').value=String(Math.round(((num($('g-saved').value)||0)+calc().pa[k])*100)/100).replace('.',',')}
+  if(a==='goal-add'){const k=sheetId;$('g-saved').value=String(Math.round(((num($('g-saved').value)||0)+calc().base[k])*100)/100).replace('.',',')}
   if(a==='reset'){
     if(!t.dataset.armed){t.dataset.armed='1';t.textContent='Tap again to delete everything';setTimeout(()=>{if(t.isConnected){delete t.dataset.armed;t.textContent='Start over'}},4000);return}
     const th=S.theme;S=blank();S.theme=th;persist();tab='overview';render()}
@@ -821,6 +833,7 @@ $('sheet').addEventListener('submit',e=>{
     if(!o||typeof o!=='object'||!Array.isArray(o.incomes)||!Array.isArray(o.bills)){$('bk-err').hidden=false;return}
     const th=S.theme;S=norm(o);if(!o.theme)S.theme=th;applyTheme();
   }
+  if(f.id==='f-extra'){const amt=num($('x-amt').value);if(!(amt>0))return;const k=$('x-k').value,d=$('x-date').value;S.extra.push({id:uid(),k,date:d,amount:amt});if($('x-goal').checked)S.goals[k].saved=Math.round((S.goals[k].saved+amt)*100)/100}
   if(f.id==='f-goal'){S.goals[sheetId]={target:Math.max(0,num($('g-target').value)||0),saved:Math.max(0,num($('g-saved').value)||0),by:$('g-by').value||''}}
   persist();closeSheet();render();
 });
