@@ -306,6 +306,8 @@ html.wc-splash body{position:relative;z-index:101;height:100%;min-height:0;margi
 .menu button[aria-checked=true]{background:var(--track);color:var(--q)}
 .step{display:flex;align-items:center;gap:10px;padding:12px 0}
 .step+.step{border-top:1px solid var(--border)}
+.pctsw{display:inline-flex;margin-top:6px;border:1px solid var(--border);border-radius:999px;overflow:hidden}.pctsw button{min-width:38px;height:28px;padding:0 12px;font-size:13px;font-weight:600;background:none;color:var(--mut);border:0}.pctsw button[aria-pressed=true]{background:var(--btn);color:var(--bt)}
+.step input.pin{padding-right:22px}.step .pu{margin-left:-28px;width:18px;color:var(--mut);pointer-events:none}
 .step .grow .t{display:block}
 .sb{width:40px;height:40px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-size:20px;color:var(--text)}
 .step input{width:92px;height:40px;text-align:right;border-radius:12px;border:1px solid var(--border);background:var(--track);padding:0 10px;font-size:16px}
@@ -372,12 +374,13 @@ const monthName=(y,m)=>new Date(Date.UTC(y,m,1)).toLocaleDateString('en-GB',{mon
 const mOnly=(y,m)=>monthName(y,m).split(' ')[0];
 
 /* ---------- state ---------- */
-function blank(){return {incomes:[],received:[],skip:{},bills:[],plan:{fuel:0,groceries:0,buffer:0,savings:0},spending:[],paid:{},goals:{buffer:{target:0,saved:0},savings:{target:0,saved:0}},theme:'sovereign',period:'month',notify:{on:true,days:2,hour:9,askPay:false,invoice:false}}}
+function blank(){return {incomes:[],received:[],skip:{},bills:[],plan:{fuel:0,groceries:0,buffer:0,savings:0},pct:{buffer:null,savings:null},spending:[],paid:{},goals:{buffer:{target:0,saved:0},savings:{target:0,saved:0}},theme:'sovereign',period:'month',notify:{on:true,days:2,hour:9,askPay:false,invoice:false}}}
 function norm(o){const b=blank();if(!o||typeof o!=='object')return b;
   b.incomes=(Array.isArray(o.incomes)?o.incomes:[]).filter(i=>i&&i.id).map(i=>({id:i.id,name:String(i.name||'Income'),freq:FREQ[i.freq]?i.freq:'fourweekly',anchor:i.anchor||'',fixed:!!i.fixed,amount:num(i.amount)||0,every:[7,14,28].includes(+i.every)?+i.every:28,term:Math.max(0,Math.min(120,Math.round(num(i.term)||30)))}));
   b.received=(Array.isArray(o.received)?o.received:[]).filter(x=>x&&x.id&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')&&num(x.amount)>0).map(x=>({id:x.id,inc:x.inc||'',date:x.date,pay:x.pay||'',amount:num(x.amount)}));b.bills=Array.isArray(o.bills)?o.bills:[];
   b.skip=o.skip&&typeof o.skip==='object'?o.skip:{};b.spending=Array.isArray(o.spending)?o.spending:[];b.paid=o.paid&&typeof o.paid==='object'?o.paid:{};
   if(o.plan)['fuel','groceries','buffer','savings'].forEach(k=>{b.plan[k]=num(o.plan[k])||0});
+  if(o.pct)['buffer','savings'].forEach(k=>{const v=o.pct[k];b.pct[k]=v===null||v===undefined||v===''?null:Math.max(0,Math.min(100,num(v)||0))});
   if(o.goals)['buffer','savings'].forEach(k=>{const g=o.goals[k]||{};b.goals[k]={target:num(g.target)||0,saved:num(g.saved)||0,by:/^\d{4}-\d{2}-\d{2}$/.test(g.by||'')?g.by:''}});
   if(THEMES.some(t=>t.id===o.theme))b.theme=o.theme;
   if(PER[o.period])b.period=o.period;
@@ -442,13 +445,14 @@ function calc(y=view.y,m=view.m){
   const persBills=bills.filter(x=>x.b.kind==='personal').reduce((s,x)=>s+x.b.amount,0),comBills=billsTotal-persBills;
   const open=bills.filter(x=>!x.paid),late=open.filter(x=>x.day<todayDay),upcoming=open.filter(x=>x.day>=todayDay),paid=bills.filter(x=>x.paid);
   const openTotal=open.reduce((s,x)=>s+x.b.amount,0),paidTotal=paid.reduce((s,x)=>s+x.b.amount,0);
-  const p=S.plan,planSum=p.fuel+p.groceries+p.buffer+p.savings;
+  const pa={};['fuel','groceries','buffer','savings'].forEach(k=>{const pc=S.pct&&S.pct[k];pa[k]=pc!==null&&pc!==undefined?Math.round(income*pc)/100:S.plan[k]});
+  const planSum=pa.fuel+pa.groceries+pa.buffer+pa.savings;
   const personal=income-billsTotal-planSum;
   const spends=S.spending.filter(s=>s.date.slice(0,7)===ym);
   const spent=spends.reduce((s,x)=>s+x.amount,0);
   const isNow=(y===now.getFullYear()&&m===now.getMonth());
   const daysLeft=isNow?dim(y,m)-fromDn(todayDay).getUTCDate()+1:0;
-  return {ym,pays,recs,fixedPays,pending,income,bills,billsTotal,persBills,comBills,open,late,upcoming,paid,openTotal,paidTotal,planSum,personal,spends,spent,left:personal-spent,isNow,daysLeft};
+  return {pa,ym,pays,recs,fixedPays,pending,income,bills,billsTotal,persBills,comBills,open,late,upcoming,paid,openTotal,paidTotal,planSum,personal,spends,spent,left:personal-spent,isNow,daysLeft};
 }
 
 /* ---------- views ---------- */
@@ -502,7 +506,7 @@ function vOverview(c){
   }
   h+='<section class="hero"><p class="lbl">Free to spend</p><p class="big'+(over?' over':'')+'">'+mh(waiting?0:c.left)+'</p>'+chips
    +(has&&c.personal<0?'<p class="meta" style="margin-top:10px">'+(c.pending.length?'Waiting for pay: bills and set-asides need '+money(-c.left)+' more than what is in so far.':'Your plan is '+money(-c.personal)+' more than your income this month. Lower something in Plan.')+'</p>':'')+'</section>';
-  if(!has)h+='<section class="glass card"><h2 style="font-size:16px;margin:0 0 6px;font-weight:550">Start here</h2><p class="meta" style="margin:0 0 4px">1. Add your jobs under <b>Income</b>, and log what comes in with <b>Add pay</b>. 2. Add your bills with <b>Add bill</b>. 3. Set fuel, groceries, buffer and savings under <b>Plan</b>.</p><button class="ghost" data-act="example">Fill with example data to look around</button></section>';
+  if(!has)h+='<section class="glass card"><h2 style="font-size:16px;margin:0 0 6px;font-weight:550">Start here</h2><p class="meta" style="margin:0 0 4px">1. Add your jobs under <b>Income</b>, and log what comes in with <b>Add pay</b>. 2. Add your bills with <b>Add bill</b>. 3. Set fuel, groceries, buffer and savings under <b>Plan</b>.</p><button class="metal" data-act="fill">Fill in financial data</button></section>';
   h+=chart(c);
   h+='<div class="acts">'
    +[['spend','Log spend'],['paid','Mark paid'],['bill','Add bill'],['pay','Add pay','rcv']].map(a=>'<button class="act" data-act="a-'+(a[2]||a[0])+'"><span class="o glass">'+ICON[a[0]]+'</span>'+a[1]+'</button>').join('')+'</div>';
@@ -526,7 +530,7 @@ function vOverview(c){
   }
   /* where it goes */
   if(c.income>0){
-    const rows=[['Bills',c.comBills,0],['Fuel',S.plan.fuel,1],['Groceries',S.plan.groceries,2],['Buffer',S.plan.buffer,3],['Savings',S.plan.savings,4],['Personal bills',c.persBills,5],['Free capital',Math.max(0,c.personal),6]];
+    const rows=[['Bills',c.comBills,0],['Fuel',c.pa.fuel,1],['Groceries',c.pa.groceries,2],['Buffer',c.pa.buffer,3],['Savings',c.pa.savings,4],['Personal bills',c.persBills,5],['Free capital',Math.max(0,c.personal),6]];
     const tot=Math.max(c.income,rows.reduce((s,r)=>s+r[1],0));
     const row=r=>{const i=r[2],pc=r[1]/tot*100;return '<div class="row"><div class="top2"><span class="nm"><span class="dm" style="background:var('+CATS[i][1]+')"></span>'+r[0]+'</span><span>'+mh(r[1])+'<span class="pc">'+Math.round(pc)+'%</span></span></div><div class="bar"><i style="width:'+pc+'%;background:var('+CATS[i][1]+')"></i></div></div>'};
     const com=rows.slice(0,3).reduce((s,r)=>s+r[1],0),yrs=rows.slice(3).reduce((s,r)=>s+r[1],0);
@@ -549,8 +553,8 @@ function vOverview(c){
 function recap(c){
   if(!(c.income>0))return '';
   const py=view.m?view.y:view.y-1,pm=view.m?view.m-1:11,p=calc(py,pm);
-  const aside=()=>S.plan.buffer+S.plan.savings,kept=x=>x.personal-x.spent;
-  const rows=[['Money in',c.income,p.income,1],['Bills',c.billsTotal,p.billsTotal,-1],['To buffer + savings',aside(),aside(),1],['Spent from free capital',c.spent,p.spent,-1],['Free capital left',kept(c),kept(p),1]];
+  const aside=x=>x.pa.buffer+x.pa.savings,kept=x=>x.personal-x.spent;
+  const rows=[['Money in',c.income,p.income,1],['Bills',c.billsTotal,p.billsTotal,-1],['To buffer + savings',aside(c),aside(p),1],['Spent from free capital',c.spent,p.spent,-1],['Free capital left',kept(c),kept(p),1]];
   const d=(a,b,good)=>{const x=Math.round((a-b)*100)/100;if(!x)return '<span class="d meta">same</span>';const up=x>0,ok=up===(good>0);return '<span class="d num" style="color:var('+(ok?'--pos':'--alert')+')">'+(up?'▲ ':'▼ ')+money(Math.abs(x)).replace(/,00$/,'')+'</span>'};
   return '<section class="glass card lg"><div class="ch-h"><h2>'+mOnly(view.y,view.m)+' recap</h2><span class="meta">vs '+mOnly(py,pm)+'</span></div>'
    +rows.map(r=>'<div class="rc"><span>'+r[0]+'</span><span>'+mh(r[1])+d(r[1],r[2],r[3])+'</span></div>').join('')
@@ -605,7 +609,9 @@ function vIncome(c){
 function ringSvg(pct,col){const r=34,C=2*Math.PI*r,o=C*(1-Math.min(1,Math.max(0,pct)));return '<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="'+r+'" stroke="var(--track)" stroke-width="7" fill="none"/><circle cx="42" cy="42" r="'+r+'" stroke="'+col+'" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+o.toFixed(1)+'" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="15" font-weight="550" fill="var(--text)">'+Math.round(pct*100)+'%</text></svg>'}
 function vPlan(c){
   const f=PER[S.period][1];
-  const stepRow=(k,label,hint)=>'<div class="step"><span class="grow"><span class="t">'+label+'</span><span class="meta">'+hint+'</span></span><button class="sb" data-step="'+k+'" data-d="-5" aria-label="Less '+label+'">−</button><input id="p-'+k+'" inputmode="decimal" value="'+String(Math.round(S.plan[k]*f*100)/100).replace('.',',')+'" aria-label="'+label+'"><button class="sb" data-step="'+k+'" data-d="5" aria-label="More '+label+'">+</button></div>';
+  const isP=k=>S.pct[k]!==null&&S.pct[k]!==undefined;
+  const sw=k=>(k==='buffer'||k==='savings')?'<span class="pctsw" role="group" aria-label="Amount or percentage"><button data-pmode="'+k+'|eur" aria-pressed="'+!isP(k)+'">€</button><button data-pmode="'+k+'|pct" aria-pressed="'+isP(k)+'">%</button></span>':'';
+  const stepRow=(k,label,hint)=>{const p=isP(k);return '<div class="step"><span class="grow"><span class="t">'+label+'</span><span class="meta">'+(p?'of all money in · '+money(c.pa[k])+' this month':hint)+'</span>'+sw(k)+'</span><button class="sb" data-step="'+k+'" data-d="'+(p?-1:-5)+'" aria-label="Less '+label+'">−</button><input id="p-'+k+'" inputmode="decimal" value="'+(p?String(S.pct[k]).replace('.',','):String(Math.round(S.plan[k]*f*100)/100).replace('.',','))+'" aria-label="'+label+(p?' in percent':'')+'"'+(p?' class="pin"':'')+'>'+(p?'<span class="pu">%</span>':'')+'<button class="sb" data-step="'+k+'" data-d="'+(p?1:5)+'" aria-label="More '+label+'">+</button></div>'};
   let h='<div class="plan-h">Set aside every <button class="per" id="perBtn" aria-haspopup="menu" aria-expanded="'+menuOpen+'">'+PER[S.period][0].toLowerCase()+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>'
    +(menuOpen?'<div class="menu" role="menu">'+Object.keys(PER).map(k=>'<button role="menuitemradio" aria-checked="'+(S.period===k)+'" data-per="'+k+'">'+PER[k][0]+'</button>').join('')+'</div>':'')+'</div>';
   h+='<section class="glass card" style="padding:4px 16px">'+stepRow('fuel','Fuel','Petrol for the car')+stepRow('groceries','Groceries','Food at home')+stepRow('buffer','Buffer','For surprises')+stepRow('savings','Savings','To keep')+'</section>';
@@ -671,7 +677,7 @@ function openSheet(kind,id){
   if(kind==='goal'){
     const g=S.goals[id],label=id==='buffer'?'Buffer':'Savings';
     h='<h3>'+label+' goal</h3><form class="f" id="f-goal" autocomplete="off"><div class="fld"><label for="g-target">Goal (€)</label><input id="g-target" inputmode="decimal" value="'+(g.target?String(g.target).replace('.',','):'')+'" placeholder="1.000"></div><div class="fld"><label for="g-saved">Saved so far (€)</label><input id="g-saved" inputmode="decimal" value="'+(g.saved?String(g.saved).replace('.',','):'')+'" placeholder="0"></div><div class="fld full"><label for="g-by">Reach it by (optional)</label><input id="g-by" type="date" value="'+(g.by||'')+'"></div>'
-     +(S.plan[id]>0?'<button type="button" class="ghost full" data-act="goal-add">Add this month’s '+money(S.plan[id])+' to saved</button>':'')+'<button class="metal full" type="submit">Save</button></form>';
+     +(calc().pa[id]>0?'<button type="button" class="ghost full" data-act="goal-add">Add this month’s '+money(calc().pa[id])+' to saved</button>':'')+'<button class="metal full" type="submit">Save</button></form>';
   }
   if(kind==='backup'){
     h='<h3>Copy data</h3><p class="meta" style="margin:0 0 10px">This is all your data as one block of text. Copy it and keep it safe, or paste it into the WealthCheck app with Restore data.</p><textarea id="bk-out" class="bk" readonly>'+esc(JSON.stringify(S))+'</textarea><button class="metal full" type="button" data-act="bk-copy">Copy</button>';
@@ -705,6 +711,8 @@ function onClick(e){
   if(t.dataset.theme){S.theme=t.dataset.theme;applyTheme();persist();render();openSheet('theme');return}
   if(t.dataset.per){S.period=t.dataset.per;menuOpen=false;persist();render();return}
   if(t.id==='perBtn'){menuOpen=!menuOpen;render();return}
+  if(t.dataset.pmode){const [k,md]=t.dataset.pmode.split('|');S.pct[k]=md==='pct'?(S.pct[k]??10):null;persist();render();return}
+  if(t.dataset.step&&S.pct[t.dataset.step]!==null&&S.pct[t.dataset.step]!==undefined){const k=t.dataset.step;S.pct[k]=Math.max(0,Math.min(100,Math.round((S.pct[k]+(+t.dataset.d))*10)/10));persist();render();return}
   if(t.dataset.step){const k=t.dataset.step,f=PER[S.period][1];const v=Math.max(0,Math.round((S.plan[k]*f+(+t.dataset.d))*100)/100);S.plan[k]=v/f;persist();render();return}
   if(t.dataset.edit){openSheet(t.dataset.edit==='bill'?'bill':'pay',t.dataset.id);return}
   if(t.dataset.del){
@@ -723,12 +731,13 @@ function onClick(e){
   if(a==='togglePaid'){showPaid=!showPaid;render()}
   if(a==='allSpends'){allSpends=!allSpends;render()}
   if(a==='example')loadExample();
+  if(a==='fill'){tab='income';menuOpen=false;render();window.scrollTo({top:0});openSheet('pay');return}
   if(a==='backup')openSheet('backup');
   if(a==='restore')openSheet('restore');
   if(a==='bk-copy'){const ta=$('bk-out');ta.select();ta.setSelectionRange(0,ta.value.length);let ok=false;try{ok=document.execCommand('copy')}catch(x){}
     const done=()=>{t.textContent='Copied ✓'};if(navigator.clipboard&&!ok)navigator.clipboard.writeText(ta.value).then(done,()=>{t.textContent='Select the text and copy it by hand'});else if(ok)done()}
   if(a.startsWith('goal-')&&a!=='goal-add')openSheet('goal',a.slice(5));
-  if(a==='goal-add'){const k=sheetId;$('g-saved').value=String(Math.round(((num($('g-saved').value)||0)+S.plan[k])*100)/100).replace('.',',')}
+  if(a==='goal-add'){const k=sheetId;$('g-saved').value=String(Math.round(((num($('g-saved').value)||0)+calc().pa[k])*100)/100).replace('.',',')}
   if(a==='reset'){
     if(!t.dataset.armed){t.dataset.armed='1';t.textContent='Tap again to delete everything';setTimeout(()=>{if(t.isConnected){delete t.dataset.armed;t.textContent='Start over'}},4000);return}
     const th=S.theme;S=blank();S.theme=th;persist();tab='overview';render()}
@@ -741,6 +750,7 @@ document.addEventListener('click',e=>{if(menuOpen&&!e.target.closest('.plan-h'))
 $('sheet').addEventListener('change',e=>{if(e.target.id==='b-type'){const once=e.target.value==='once';$('b-dayw').hidden=once;$('b-datew').hidden=!once}});
 $('app').addEventListener('change',e=>{
   const m=e.target.id&&e.target.id.match(/^p-(fuel|groceries|buffer|savings)$/);
+  if(m&&S.pct[m[1]]!==null&&S.pct[m[1]]!==undefined){const v=num(e.target.value);S.pct[m[1]]=Math.max(0,Math.min(100,v>0?Math.round(v*10)/10:0));persist();render();return}
   if(m){const v=num(e.target.value);S.plan[m[1]]=v>0?v/PER[S.period][1]:0;persist();render()}
 });
 $('sheet').addEventListener('submit',e=>{
@@ -791,7 +801,7 @@ function loadExample(){
   const th=S.theme;
   S={incomes:[{id:uid(),name:'Salary (example)',amount:2480,fixed:true,freq:'monthly',anchor:isoOf(dn(y,m,1)),every:28,term:30},{id:uid(),name:'Shifts (example)',amount:0,fixed:false,freq:'invoice',anchor:isoOf(dn(y,m,1)-28),every:28,term:30}],received:[],skip:{},
      bills:[{id:uid(),name:'Rent (example)',amount:780,type:'monthly',day:1},{id:uid(),name:'Health insurance (example)',amount:145,type:'monthly',day:1},{id:uid(),name:'Internet (example)',amount:62,type:'monthly',day:3},{id:uid(),name:'Gym (example)',amount:30,type:'monthly',day:4,kind:'personal'},{id:uid(),name:'Phone (example)',amount:25,type:'monthly',day:Math.max(1,day-3)},{id:uid(),name:'Energy (example)',amount:120,type:'monthly',day:Math.min(D,day+2)},{id:uid(),name:'Fine (example)',amount:60,type:'once',date:isoOf(dn(y,m,Math.min(D,day+10)))}],
-     plan:{fuel:140,groceries:320,buffer:150,savings:150},spending:[],paid:{},goals:{buffer:{target:1000,saved:640},savings:{target:1200,saved:410}},theme:th,period:'month',notify:S.notify||{on:true,days:2,hour:9}};
+     plan:{fuel:140,groceries:320,buffer:150,savings:150},spending:[],paid:{},goals:{buffer:{target:1000,saved:640},savings:{target:1200,saved:410}},theme:th,period:'month',notify:S.notify||{on:true,days:2,hour:9}};S=norm(S);
   S.bills.slice(0,3).forEach(b=>S.paid[b.id+'|'+ymKey(y,m)]=true);
   const notes=['Red Bull','Lunch out','Cigarettes','Cinema','Takeaway'];
   const cats=['food','food','other','out','food'];
