@@ -31,9 +31,14 @@ button{cursor:pointer;background:none;border:0;padding:0}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sp-env"><img src="envelope.webp" alt=""></div></div><script>(function(){var sp=document.getElementById('splash');if(!sp)return;var done=false;
-function end(){if(done)return;done=true;sp.classList.add('out');setTimeout(function(){sp.remove()},600)}
-function go(){if(sp.classList.contains('go'))return;sp.classList.add('go');setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?700:2000)}
+<div id="splash" aria-hidden="true"><div class="sp-table"></div><div class="sp-light"></div><div class="sp-env"><img src="envelope.webp" alt=""><div class="sp-glint"></div></div></div><script>(function(){var sp=document.getElementById('splash');if(!sp)return;var done=false,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function end(){if(done)return;done=true;sp.classList.add('out');setTimeout(function(){sp.remove()},750)}
+function dust(){var e=sp.querySelector('.sp-env').getBoundingClientRect(),y=e.bottom-e.height*.15;
+ for(var k=0;k<16;k++){var d=document.createElement('i');d.className='sp-dust';var side=k%2?1:-1,x=e.left+e.width*(.12+Math.random()*.76);
+  d.style.left=x+'px';d.style.top=(y+Math.random()*10)+'px';d.style.setProperty('--dx',(side*(14+Math.random()*46))+'px');d.style.setProperty('--dy',(-6-Math.random()*26)+'px');
+  d.style.animation='sp-dust '+(.7+Math.random()*.6)+'s cubic-bezier(.2,.6,.3,1) forwards';sp.appendChild(d)}}
+function go(){if(sp.classList.contains('go'))return;sp.classList.add('go');if(calm){setTimeout(end,900);return}
+ setTimeout(dust,300+1900*.24);setTimeout(end,3300)}
 var bg=new Image();bg.onload=go;bg.onerror=go;bg.src='table.jpg';setTimeout(go,1200);sp.addEventListener('click',end)})();</script>
 <div id="backdrop" style="position:fixed;inset:0;z-index:-1"></div>
 
@@ -120,17 +125,31 @@ var bg=new Image();bg.onload=go;bg.onerror=go;bg.src='table.jpg';setTimeout(go,1
 .bar{height:3px;border-radius:2px;background:var(--track);margin-top:7px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:2px}
 .grp{font-size:11px;letter-spacing:.14em;color:var(--mut);display:flex;justify-content:space-between;margin:14px 0 2px}
-#splash{position:fixed;inset:0;z-index:100;background:#140b05 url(table.jpg) center/cover;overflow:hidden;transition:opacity .5s ease}
+#splash{position:fixed;inset:0;z-index:100;background:#140b05;overflow:hidden;transition:opacity .7s cubic-bezier(.4,0,.2,1)}
 #splash.out{opacity:0;pointer-events:none}
-.sp-env{position:absolute;left:50%;top:50%;width:66vw;max-width:440px;transform:translate(-50%,330%) rotate(16deg) scale(1.18);will-change:transform}
-.sp-env img{width:100%;display:block;filter:drop-shadow(0 60px 34px rgba(0,0,0,.22))}
-#splash.go .sp-env{animation:sp-throw 1.15s forwards}
-#splash.go .sp-env img{animation:sp-shadow 1.15s forwards}
-@keyframes sp-throw{0%{transform:translate(-50%,330%) rotate(16deg) scale(1.18);animation-timing-function:cubic-bezier(.45,0,.8,.6)}
- 30%{transform:translate(-50%,55%) rotate(7deg) scale(1);animation-timing-function:cubic-bezier(.1,.55,.25,1)}
- 100%{transform:translate(-50%,-50%) rotate(-2.5deg) scale(1)}}
-@keyframes sp-shadow{0%{filter:drop-shadow(0 60px 34px rgba(0,0,0,.22))}30%{filter:drop-shadow(0 10px 10px rgba(0,0,0,.6))}100%{filter:drop-shadow(0 14px 16px rgba(0,0,0,.55))}}
-@media (prefers-reduced-motion:reduce){.sp-env,#splash.go .sp-env{animation:none;transform:translate(-50%,-50%) rotate(-2.5deg)}}
+.sp-table{position:absolute;inset:-4%;background:url(table.jpg) center/cover;transform:scale(1.07);will-change:transform}
+.sp-light{position:absolute;inset:0;background:radial-gradient(80% 55% at 50% 42%,rgba(255,214,150,.10),transparent 60%),radial-gradient(140% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.55));pointer-events:none}
+.sp-env{position:absolute;left:50%;top:50%;width:66vw;max-width:440px;transform:translate3d(-50%,330%,0) rotate(18deg) scale(1.22);will-change:transform}
+.sp-env img{width:100%;display:block;filter:drop-shadow(0 70px 38px rgba(0,0,0,.2)) blur(1.2px)}
+.sp-glint{position:absolute;left:50%;top:56.9%;width:24.6%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;pointer-events:none}
+.sp-glint:after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 40%,rgba(255,225,225,.55) 50%,transparent 60%);transform:translateX(-120%);mix-blend-mode:screen}
+.sp-dust{position:absolute;width:5px;height:5px;border-radius:50%;background:rgba(235,215,180,.55);filter:blur(.6px);pointer-events:none;opacity:0}
+#splash.go .sp-table{animation:sp-push 3.2s cubic-bezier(.25,.1,.25,1) forwards}
+#splash.go .sp-env{animation:sp-throw 1.9s .3s forwards}
+#splash.go .sp-env img{animation:sp-shadow 1.9s .3s forwards}
+#splash.go .sp-glint:after{animation:sp-glint .9s 2.15s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes sp-push{to{transform:scale(1)}}
+@keyframes sp-throw{
+ 0%{transform:translate3d(-50%,330%,0) rotate(18deg) scale(1.22);animation-timing-function:cubic-bezier(.35,.1,.7,.55)}
+ 24%{transform:translate3d(-50%,62%,0) rotate(9deg) scale(1.03);animation-timing-function:cubic-bezier(.3,0,.6,1)}
+ 29%{transform:translate3d(-50%,50%,0) rotate(7.5deg) scale(.992);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+ 34%{transform:translate3d(-50%,38%,0) rotate(6.2deg) scale(1.004);animation-timing-function:cubic-bezier(.15,.5,.3,1)}
+ 82%{transform:translate3d(-50%,-49%,0) rotate(-3.3deg) scale(1);animation-timing-function:cubic-bezier(.4,0,.4,1)}
+ 100%{transform:translate3d(-50%,-50%,0) rotate(-2.6deg) scale(1)}}
+@keyframes sp-shadow{0%{filter:drop-shadow(0 70px 38px rgba(0,0,0,.2)) blur(1.2px)}24%{filter:drop-shadow(0 16px 14px rgba(0,0,0,.5)) blur(.3px)}29%{filter:drop-shadow(0 8px 8px rgba(0,0,0,.62)) blur(0)}100%{filter:drop-shadow(0 12px 14px rgba(0,0,0,.55)) blur(0)}}
+@keyframes sp-glint{to{transform:translateX(120%)}}
+@keyframes sp-dust{0%{opacity:.8;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
+@media (prefers-reduced-motion:reduce){.sp-env,#splash.go .sp-env{animation:none;transform:translate(-50%,-50%) rotate(-2.6deg)}.sp-env img,#splash.go .sp-env img{animation:none;filter:drop-shadow(0 12px 14px rgba(0,0,0,.55))}.sp-table{transform:none}}
 .empty{color:var(--mut);font-size:14px;margin:6px 0}
 .gate{position:fixed;inset:0;z-index:50;background:radial-gradient(120% 60% at 50% -10%,var(--glow,rgba(214,170,90,.24)),transparent 70%),var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .gate[hidden]{display:none}
