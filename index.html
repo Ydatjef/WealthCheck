@@ -880,7 +880,9 @@ $('g-form').addEventListener('submit',async e=>{
   finally{$('g-go').disabled=false}
 });
 (async()=>{
-  if('serviceWorker' in navigator){try{await navigator.serviceWorker.register('sw.js')}catch(e){}}
+  if('serviceWorker' in navigator){try{const had=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&performance.now()<10000&&!sessionStorage.getItem('wc-upd')){sessionStorage.setItem('wc-upd','1');location.reload()}});
+    const reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});reg.update().catch(()=>{})}catch(e){}}
   if(!sb){gate(!S.incomes.length,'Offline: you can sign in once you are online.');return}
   const {data}=await sb.auth.getSession();session=data.session;
   sb.auth.onAuthStateChange((_e,s)=>{session=s});
