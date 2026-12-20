@@ -74,7 +74,7 @@ async function open(){
  // ---- the letter: a screen-sized sheet folded once. Outside: the letterhead. Inside: a live copy of your home screen. ----
  var W=B.offsetWidth||innerWidth,Hh=B.offsetHeight||innerHeight,ew=envs[0].offsetWidth,eh=envs[0].offsetHeight,rb=envs[0].getBoundingClientRect(),
   ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,
-  k=Math.min(ew*.74/W,eh*1.25/(Hh/2));
+  k=Math.min(ew*.86/W,eh*.86/(Hh/2));   // folded, it fits inside the envelope
  function toScreen(x,y){return [ox+x*Math.cos(th0)-y*Math.sin(th0),oy+x*Math.sin(th0)+y*Math.cos(th0)]}
  // a copy of the app as it is right now (no picture needed, so it always works)
  function copyApp(shift){var c=document.createElement('div');c.className='sp-clone';c.style.width=W+'px';c.style.height=Hh+'px';c.style.top=(-shift)+'px';
@@ -87,7 +87,7 @@ async function open(){
   var fa=document.createElement('div');fa.className='sp-fa';d.appendChild(fa);
   if(isTop){var fb=document.createElement('div');fb.className='sp-fb';fb.style.backgroundSize=W+'px auto';d.appendChild(fb)}
   var sh=document.createElement('i');sh.className='sp-shade';fa.appendChild(sh);paper.appendChild(d);return d}
- var topP=panel(true),botP=panel(false),shade=topP.querySelector('.sp-shade');
+ var topP=panel(true),botP=panel(false),shade=topP.querySelector('.sp-shade'),faTop=topP.querySelector('.sp-fa'),fbTop=topP.querySelector('.sp-fb');
  var psh=document.createElement('div');psh.className='sp-pshadow';T.insertBefore(psh,T.querySelector('.sp-hint'));
  A.appendChild(stage);   // under the envelope's front while it is inside
  var FOLD=-178;
@@ -96,6 +96,8 @@ async function open(){
   var r=f.rad/f.s,folded=Math.abs(f.fold)>150,sd=Math.abs(Math.sin(f.fold*Math.PI/180));
   paper.style.transform='translate3d('+(f.x-W/2)+'px,'+f.y+'px,0) rotateZ('+f.rz+'deg) rotateX('+f.rx+'deg) scale('+f.s+')';
   topP.style.transform='rotateX('+f.fold.toFixed(2)+'deg)';
+  var back=Math.abs(f.fold)>90;   // past 90° you look at the outside of the top half: the letterhead
+  faTop.style.visibility=back?'hidden':'visible';fbTop.style.visibility=back?'visible':'hidden';
   shade.style.opacity=(sd*.45).toFixed(3);
   botP.style.visibility=folded?'hidden':'visible';
   topP.style.borderRadius=r+'px '+r+'px 0 0';botP.style.borderRadius='0 0 '+r+'px '+r+'px';
@@ -104,7 +106,7 @@ async function open(){
   psh.style.transform='translate('+(f.x-W/2+f.sd.dx)+'px,'+(f.y+f.sd.dy-up*f.s)+'px) rotate('+f.rz+'deg) scale('+f.s*(1+f.sd.grow)+')';
   psh.style.filter='blur('+f.sd.blur+'px)';psh.style.opacity=f.sd.a}
  function sstep(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
- var PH=Hh/2*k,yIn=eh*.47-PH,yOut=-eh/2-PH-10;   // the folded letter resting on the pocket's bottom / just clear of the envelope
+ var PH=Hh/2*k,yIn=-eh/2+eh*.07,yOut=-eh/2-PH-10;   // resting inside, top just under the envelope's top edge / just clear of it   // the folded letter resting on the pocket's bottom / just clear of the envelope
  var q0=toScreen(0,yIn);draw({x:q0[0],y:q0[1],rz:-2.6,rx:0,s:k,fold:FOLD,rad:3,sd:{dx:4,dy:5,grow:0,blur:5,a:0}});
  await innerDone;await wait(200);if(state!=='opening')return;
  // 1) drawn up out of the envelope, still folded
@@ -116,15 +118,21 @@ async function open(){
  // 2) lifted towards you and opened: the top half flips up and your home screen is there; then it lands as the screen
  T.appendChild(stage);
  var s0=toScreen(0,yOut),x0=s0[0],yy0=s0[1];
+ var s1=Math.min(.56,(Hh*.62)/Hh),xm=W/2,ym=Hh*.5;   // the open letter, held up in the middle of the screen
+ // 2a) lifted towards you and opened in the middle of the screen: the top half flips up, your home screen is inside
+ await tween(1000,function(t){
+  var p=ease.io(t),o=sstep(.12,.9,t),fold=FOLD*(1-o),
+   s=lerp(k,s1,p),x=lerp(x0,xm,p),y=lerp(yy0,ym,p),rz=lerp(-2.6,-1,p),
+   rx=6*Math.sin(Math.PI*t),hgt=Math.sin(Math.PI*Math.min(1,p*1.1));
+  draw({x:x,y:y,rz:rz,rx:rx,s:s,fold:fold,rad:3,sd:{dx:6+18*hgt,dy:8+30*hgt,grow:.02*hgt,blur:6+14*hgt,a:.3-.06*hgt}});
+ });
+ if(state!=='opening')return;
+ await wait(180);if(state!=='opening')return;
+ // 2b) the open letter comes to you and becomes the screen
  B.style.transition='none';B.style.clipPath='none';B.style.transformOrigin='50% 50%';B.style.zIndex=103;B.style.opacity=0;
- await tween(1700,function(t){
-  var p=ease.io(t),o=sstep(.06,.6,t),
-   fold=FOLD*(1-o),
-   rx=7*Math.sin(Math.PI*Math.min(1,t/.75)),
-   s=lerp(k,1,p),x=lerp(x0,W/2,p),rz=lerp(-2.6,0,p),
-   y=Math.max(lerp(yy0,Hh/2,p),s*Hh/2*o+lerp(28,0,p)),   // keep the opened top half on screen
-   hgt=Math.sin(Math.PI*Math.min(1,p*1.2)),app=sstep(.92,1,t);
-  draw({x:x,y:y,rz:rz,rx:rx,s:s,fold:fold,rad:lerp(3,0,p),sd:{dx:6+22*hgt,dy:8+38*hgt,grow:.03*hgt,blur:6+18*hgt,a:(.3-.08*hgt)*(1-app)}});
+ await tween(850,function(t){
+  var p=ease.io(t),s=lerp(s1,1,p),x=xm,y=lerp(ym,Hh/2,p),rz=lerp(-1,0,p),app=sstep(.85,1,t);
+  draw({x:x,y:y,rz:rz,rx:0,s:s,fold:0,rad:lerp(3,0,p),sd:{dx:lerp(6,0,p),dy:lerp(14,0,p),grow:0,blur:lerp(10,20,p),a:.24*(1-p)}});
   B.style.transform='translate('+(x-W/2)+'px,'+(y-Hh/2)+'px) rotate('+rz+'deg) scale('+s+')';B.style.opacity=app;
  });
  if(state!=='opening')return;
