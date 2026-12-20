@@ -368,6 +368,7 @@ function persist(){S._t=Date.now();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   clearTimeout(saveT);
   saveT=setTimeout(()=>{if(dbDoc&&dbReady)dbDoc.set({json:JSON.stringify(S)}).catch(()=>{})},400);
+  if(window.wcSave)window.wcSave();
 }
 
 /* ---------- theme ---------- */
@@ -786,25 +787,33 @@ let session=null,pushState='unknown',syncing=false;
 const standalone=()=>window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function gate(show,msg){const g=$('gate');g.hidden=!show;if(msg!==undefined)$('g-msg').textContent=msg}
+let syncState={ok:null,at:0,msg:''};
+const DIRTY='wc-unsaved';
+function markDirty(v){try{v?localStorage.setItem(DIRTY,'1'):localStorage.removeItem(DIRTY)}catch(e){}}
+const isDirty=()=>{try{return localStorage.getItem(DIRTY)==='1'}catch(e){return false}};
 async function pull(){
   if(!session||syncing)return;syncing=true;
   try{
+    if(isDirty())await push();            // never let the cloud copy overwrite changes that were not saved yet
     const {data,error}=await sb.from('budgets').select('data').eq('user_id',session.user.id).maybeSingle();
     if(error)throw error;
     const remote=data&&data.data&&typeof data.data==='object'?data.data:null;
-    const localHas=S.incomes.length||S.bills.length||S.spending.length;
-    if(remote&&(+remote._t||0)>=(S._t||0)){S=norm(remote);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}applyTheme();render()}
+    const localHas=S.incomes.length||S.bills.length||S.spending.length||(S.received||[]).length;
+    if(remote&&(+remote._t||0)>=(S._t||0)){S=norm(remote);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}applyTheme();render();syncState={ok:true,at:Date.now(),msg:''}}
     else if(localHas||!remote)await push();
-  }catch(e){console.warn('sync',e)}finally{syncing=false}
+  }catch(e){syncState={ok:false,at:Date.now(),msg:String(e.message||e)};console.warn('sync',e)}finally{syncing=false}
 }
 async function push(){
-  if(!session)return;
-  const {error}=await sb.from('budgets').upsert({user_id:session.user.id,data:S,updated_at:new Date().toISOString()});
-  if(error)console.warn('save',error);
+  if(!session){markDirty(true);syncState={ok:false,at:Date.now(),msg:'not signed in'};return}
+  try{
+    const {error}=await sb.from('budgets').upsert({user_id:session.user.id,data:S,updated_at:new Date().toISOString()});
+    if(error)throw error;
+    markDirty(false);syncState={ok:true,at:Date.now(),msg:''};
+  }catch(e){markDirty(true);syncState={ok:false,at:Date.now(),msg:String(e.message||e)};console.warn('save',e)}
 }
 let pushT=null;
-const _persist=persist;
-persist=function(){_persist();clearTimeout(pushT);pushT=setTimeout(push,600)};
+window.wcSave=function(){markDirty(true);clearTimeout(pushT);pushT=setTimeout(push,500)};
+window.addEventListener('online',()=>{if(isDirty())push()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 
 function b64(u){const p='='.repeat((4-u.length%4)%4),s=(u+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(s),o=new Uint8Array(r.length);for(let i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o}
@@ -847,7 +856,7 @@ function settingsHtml(){
    +'<label class="chk full"><input type="checkbox" id="n-ask"'+(n.askPay?' checked':'')+'> On payday, ask me what came in</label>'
    +'<label class="chk full"><input type="checkbox" id="n-inv"'+(n.invoice?' checked':'')+'> Remind me to send my invoices</label></form>'
    +(pushState==='on'?'<button class="ghost full" data-act="n-test" style="margin-top:12px">Send a test notification</button>':'')
-   +'<h3 style="margin-top:22px">Account</h3><p class="meta" style="margin:0 0 12px">'+esc(session?session.user.email:'')+'</p>'
+   +'<h3 style="margin-top:22px">Account</h3><p class="meta" style="margin:0 0 6px">'+esc(session?session.user.email:'')+'</p>'+'<p class="meta" style="margin:0 0 12px">'+(syncState.ok===true?'<span style="color:var(--pos)">Saved to your account</span> · '+new Date(syncState.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):syncState.ok===false?'<span style="color:var(--alert)">Not saved to your account yet</span>: '+esc(syncState.msg)+'. It will retry by itself.':'Checking…')+'</p>'
    +'<div class="rings"><button class="ghost" data-act="backup">Copy data</button><button class="ghost" data-act="restore">Restore data</button></div>'
    +'<button class="ghost full del" data-act="signout" style="margin-top:12px">Sign out</button>';
 }
