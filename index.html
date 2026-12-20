@@ -72,51 +72,60 @@ async function open(){
  if(state!=='opening')return;
  // ---- the letter: a real sheet of paper, built from thin bands so it can bend ----
  var W=B.offsetWidth||innerWidth,Hh=B.offsetHeight||innerHeight,ew=envs[0].offsetWidth,eh=envs[0].offsetHeight,rb=envs[0].getBoundingClientRect(),
-  ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,k=ew*.86/W,hL=W*1.32,N=18;
+  ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,k=ew*.86/W,hL=W*1.32,N=26;
  function toScreen(x,y){return [ox+x*Math.cos(th0)-y*Math.sin(th0),oy+x*Math.sin(th0)+y*Math.cos(th0)]}
  var stage=document.createElement('div');stage.className='sp-stage';
  var paper=document.createElement('div');paper.className='sp-paper';paper.style.width=W+'px';stage.appendChild(paper);
  var strips=[],par=paper;for(var n=0;n<N;n++){var d=document.createElement('div');d.className='sp-s';par.appendChild(d);strips.push(d);par=d}
  var psh=document.createElement('div');psh.className='sp-pshadow';T.insertBefore(psh,T.querySelector('.sp-hint'));
  A.appendChild(stage);   // under the envelope's front while it is still inside
- // one frame of the paper: anchor = screen spot of its top centre
+ // one frame of the paper: anchor = screen spot of its top centre; curl(u) = bend between bands, in degrees, u = 0 top … 1 bottom
  function draw(f){
-  var h=f.h,sh=h/N,r=f.rad/f.s;
+  var h=f.h,sh=h/N,r=f.rad/f.s,ov=2.5/f.s;
   paper.style.height=h+'px';
   paper.style.transform='translate3d('+(f.x-W/2)+'px,'+f.y+'px,0) rotateZ('+f.rz+'deg) rotateX('+f.rx+'deg) scale('+f.s+')';
-  paper.style.clipPath=f.clip!=null?'inset(0 0 '+Math.max(0,h-f.clip)+'px 0 round '+r+'px '+r+'px 0 0)':'none';
   var cum=f.rx;
-  for(var n=0;n<N;n++){var a=f.curl?f.curl(n/(N-1)):0;cum+=a;var st=strips[n].style,c=cum*Math.PI/180,
-    lit=c>0?'rgba(255,250,240,'+(Math.sin(c)*.32).toFixed(3)+')':'rgba(40,25,5,'+(Math.sin(-c)*.42).toFixed(3)+')';
-   st.height=(sh+2.5/f.s)+'px';st.top=n?sh+'px':'0';st.transform='rotateX('+a.toFixed(3)+'deg)';
+  for(var n=0;n<N;n++){var a=n&&f.curl?f.curl(n/(N-1)):0;cum+=a;var st=strips[n].style,c=cum*Math.PI/180,
+    lit=c>0?'rgba(255,250,240,'+Math.min(.4,Math.sin(c)*.38).toFixed(3)+')':'rgba(40,25,5,'+Math.min(.5,Math.sin(-c)*.55).toFixed(3)+')';
+   // inside the envelope only the part above the pocket's bottom exists (cut band by band, so the paper can still bend)
+   var top=n*sh,hh=sh+ov;if(f.clip!=null)hh=Math.max(0,Math.min(hh,f.clip-top));
+   st.height=hh+'px';st.top=n?sh+'px':'0';st.transform='rotateX('+a.toFixed(3)+'deg)';
    st.backgroundImage='linear-gradient('+lit+','+lit+'),url(letter.webp)';
-   st.backgroundSize='100% 100%,100% auto';st.backgroundPosition='0 0,0 '+(-n*sh)+'px';
+   st.backgroundSize='100% 100%,100% auto';st.backgroundPosition='0 0,0 '+(-top)+'px';
    st.borderRadius=n===0?r+'px '+r+'px 0 0':n===N-1?'0 0 '+r+'px '+r+'px':'0'}
   if(f.sh){var o=f.sh;psh.style.width=W+'px';psh.style.height=h+'px';psh.style.borderRadius=r+'px';
-   psh.style.transform='translate('+(f.x-W/2+o.dx)+'px,'+(f.y+o.dy)+'px) rotate('+f.rz+'deg) scale('+f.s*(1+o.grow)+','+f.s*(1+o.grow)*(1-f.rx/140)+')';
+   psh.style.transform='translate('+(f.x-W/2+o.dx)+'px,'+(f.y+o.dy)+'px) rotate('+f.rz+'deg) scale('+f.s*(1+o.grow)+','+f.s*(1+o.grow)*(1-Math.abs(f.rx)/140)+')';
    psh.style.filter='blur('+o.blur+'px)';psh.style.opacity=o.a}
  }
+ function sstep(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
  var bot=eh*.47;   // the pocket's inside bottom, in the envelope's frame
- function inEnv(ly,extra){var p=toScreen(extra.dx||0,ly);draw({x:p[0],y:p[1],rz:-2.6+(extra.rz||0),rx:extra.rx||0,s:k,h:hL,rad:3,clip:(bot-ly)/k})}
  var y0=-eh/2+eh*.24,y1=-eh/2+eh*.06,yOut=-eh/2-hL*k-8;
- await tween(460,function(t){inEnv(lerp(y0,y1,ease.out(t)),{})});
+ // the part that sticks out of the envelope is soft: it flops back under its own weight and sways while it is pulled
+ function inEnv(ly,t,o){var p=toScreen(o.dx||0,ly),out=Math.max(0,(-eh/2+eh*.1)-ly)/k/hL,   // share of the sheet that is out
+   B0=(o.flop||0)*Math.min(1,out*1.6);
+  draw({x:p[0],y:p[1],rz:-2.6+(o.rz||0),rx:B0,s:k,h:hL,rad:3,clip:(bot-ly)/k,
+   curl:function(u){if(u>out)return 0;var w=1-u/Math.max(.05,out);return -B0*2*w/(N*Math.max(.05,out))*1.0+(o.wob||0)*Math.sin(u*9-t*14)*(1-u)}})}
+ await tween(460,function(t){inEnv(lerp(y0,y1,ease.out(t)),t,{})});
  await innerDone;await wait(240);if(state!=='opening')return;
- // 1) drawn up out of the envelope: slow start against the paper's friction, a slight lean back, a little sway of the hand
+ // 1) drawn up out of the envelope: slow start against the friction, the free part flops back and wavers with the hand
  var slide=function(t){return t<.18?1.6*t*t:t<1?1-Math.pow(1-t,2.6)*.95:1};
- await tween(980,function(t){var p=slide(t);inEnv(lerp(y1,yOut,p),{rx:-7*Math.sin(Math.PI*Math.min(1,t*1.4)/2),rz:Math.sin(t*Math.PI*1.6)*.7,dx:Math.sin(t*Math.PI)*5})});
+ await tween(1050,function(t){var p=slide(t);inEnv(lerp(y1,yOut,p),t,{flop:26+6*Math.sin(t*7),wob:2.2*Math.sin(Math.PI*t),rz:Math.sin(t*Math.PI*1.6)*.8,dx:Math.sin(t*Math.PI)*6})});
  if(state!=='opening')return;
- // 2) free of the envelope: the bottom edge springs loose, then it is lifted towards you and becomes the home screen
- T.appendChild(stage);paper.style.clipPath='none';
- var s0=toScreen(0,yOut),x0=s0[0]+0,yy0=s0[1];
+ // 2) free: the bottom edge flicks loose, the sheet hangs and ripples as it is lifted towards you, then flattens into the screen
+ T.appendChild(stage);
+ var s0=toScreen(0,yOut),x0=s0[0],yy0=s0[1],flop0=26+6*Math.sin(7);
  var lift=function(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
- await tween(1250,function(t){
-  var p=lift(t),spring=Math.exp(-5.5*t)*Math.cos(t*17),
-   sag=Math.sin(Math.PI*Math.min(1,p*1.05))*11*(1-p*.2),
-   curl=function(u){var tail=Math.max(0,(u-.45)/.55);return tail*tail*(sag*.55+spring*6)/N*4},
-   rx=lerp(-7,0,p)+15*Math.sin(Math.PI*p)*(1-.35*p),
+ await tween(1500,function(t){
+  var p=lift(t),flat=1-sstep(.62,1,p),
+   hang=34*Math.sin(Math.PI*Math.min(1,p*1.25))*flat,                    // the bottom droops away as it is held at the top
+   flick=Math.exp(-4.2*t)*28,                                              // the released bottom edge whips once, then settles
+   wave=(7+4*Math.sin(Math.PI*p))*flat,
+   top0=flop0*(1-sstep(0,.35,t)),
+   curl=function(u){return (-hang*(.4+1.2*u)/N)+(flick*Math.sin(u*7.5-t*26)*u*u/N*2.2)+(wave*Math.sin(u*6.3-t*18)/N*1.6)+(u<.4?2*top0*(1-u/.4)/(N*.4)*-1:0)},
+   rx=top0+lerp(0,0,p)+18*Math.sin(Math.PI*p)*flat,
    s=lerp(k,1,p),h=lerp(hL,Hh,Math.pow(p,1.3)),
-   x=lerp(x0,W/2,p),y=lerp(yy0,0,p)-Math.sin(Math.PI*p)*Hh*.06,
-   rz=lerp(-2.6,0,Math.min(1,p*1.15))+Math.sin(Math.PI*p)*1.4,
+   x=lerp(x0,W/2,p)+Math.sin(t*Math.PI*2)*8*flat,y=lerp(yy0,0,p)-Math.sin(Math.PI*p)*Hh*.06,
+   rz=lerp(-2.6,0,Math.min(1,p*1.15))+Math.sin(Math.PI*p*1.5)*2.2*flat,
    hgt=Math.sin(Math.PI*Math.min(1,p*1.25));
   draw({x:x,y:y,rz:rz,rx:rx,s:s,h:h,rad:lerp(3,0,p),curl:curl,
    sh:{dx:8+26*hgt,dy:10+46*hgt,grow:.04*hgt,blur:6+22*hgt,a:(.55-.25*hgt)*(1-Math.pow(p,4))}});
