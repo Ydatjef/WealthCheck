@@ -31,7 +31,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 </style>
 </head>
 <body>
-<div id="splash" class="wc-sp" aria-hidden="true"><div class="sp-table"></div><div class="sp-light"></div><div class="sp-env"><div class="sp-in"><img class="l-flapin" src="env-flapin.webp" alt=""><img src="env-back.webp" alt=""></div></div><div class="sp-lshadow"></div></div><div id="splash-top" class="wc-sp" aria-hidden="true"><div class="sp-env"><div class="sp-in"><img src="env-pocket.webp" alt=""><div class="l-seal lb"><img class="half sb" src="seal-B.webp" alt=""></div><div class="l-front"><img src="env-flap.webp" alt=""><div class="l-seal lt"><img class="half st" src="seal-T.webp" alt=""></div></div><div class="l-seal tap"><img class="sp-whole" src="seal.webp" alt=""><div class="sp-glint"></div></div></div></div><p class="sp-hint">Tap the seal</p></div><script>(function(){
+<div id="splash" class="wc-sp" aria-hidden="true"><div class="sp-table"></div><div class="sp-light"></div><div class="sp-env"><div class="sp-in"><img class="l-flapin" src="env-flapin.webp" alt=""><img src="env-back.webp" alt=""></div></div></div><div id="splash-top" class="wc-sp" aria-hidden="true"><div class="sp-env"><div class="sp-in"><img src="env-pocket.webp" alt=""><div class="l-seal lb"><img class="half sb" src="seal-B.webp" alt=""></div><div class="l-front"><img src="env-flap.webp" alt=""><div class="l-seal lt"><img class="half st" src="seal-T.webp" alt=""></div></div><div class="l-seal tap"><img class="sp-whole" src="seal.webp" alt=""><div class="sp-glint"></div></div></div></div><div class="sp-lshadow"></div><p class="sp-hint">Tap the seal</p></div><script>(function(){
 var H=document.documentElement,A=document.getElementById('splash'),T=document.getElementById('splash-top');if(!A||!T)return;
 H.classList.add('wc-splash');H.appendChild(A);H.appendChild(T);   // outside <body>, so the real app can be the letter
 var B=document.body,both=[A,T],envs=[A.querySelector('.sp-env'),T.querySelector('.sp-env')],ins=[A.querySelector('.sp-in'),T.querySelector('.sp-in')];
@@ -56,51 +56,54 @@ function tween(ms,fn){return new Promise(function(done){var t0=performance.now()
 function lerp(a,b,p){return a+(b-a)*p}
 async function open(){
  state='opening';cls('ready',false);
+ // the envelope stays exactly where it landed
  envs.forEach(function(e){e.getAnimations().forEach(function(a){a.cancel()});e.style.transform='translate3d(-50%,-50%,0) rotate(-2.6deg)'});
  ins.forEach(function(e){e.getAnimations().forEach(function(a){a.cancel()})});ins[0].style.filter='drop-shadow(0 12px 14px rgba(0,0,0,.55))';ins[1].style.filter='none';
  if(calm){end();return}
- // straighten the envelope while the seal is pressed
- var straight=Promise.all(envs.map(function(e){return e.animate([{transform:'translate3d(-50%,-50%,0) rotate(-2.6deg)'},{transform:'translate3d(-50%,-50%,0) rotate(0deg)'}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).finished}));
  var tap=T.querySelector('.tap'),st=T.querySelector('.st'),sb=T.querySelector('.sb');
  await tap.animate([{transform:'translate(-50%,-50%) scale(1)'},{transform:'translate(-50%,-50%) scale(.962)'}],{duration:110,easing:'cubic-bezier(.3,0,.5,1)',fill:'forwards'}).finished;
  tap.style.display='none';st.style.opacity=1;sb.style.opacity=1;   // the wax cracks along the edge of the flap
  st.animate([{transform:'none'},{transform:'translate(0,-2.4%) rotate(-1.4deg)'}],{duration:200,easing:'cubic-bezier(.2,.9,.3,1)',fill:'forwards'});
  sb.animate([{transform:'none'},{transform:'translate(0,1.6%) rotate(.9deg)'}],{duration:200,easing:'cubic-bezier(.2,.9,.3,1)',fill:'forwards'});
  await wait(230);if(state!=='opening')return;
- // the flap lifts open in 3D, carrying the top half of the seal
  var front=T.querySelector('.l-front'),inner=A.querySelector('.l-flapin');
  await front.animate([{transform:'rotateX(0deg)'},{transform:'rotateX(90deg)'}],{duration:330,easing:'cubic-bezier(.55,0,.85,.55)',fill:'forwards'}).finished;
- inner.animate([{transform:'rotateX(-90deg)'},{transform:'rotateX(0deg)'}],{duration:420,easing:'cubic-bezier(.15,.45,.3,1)',fill:'forwards'});
- await straight;if(state!=='opening')return;
- envs.forEach(function(e){e.getAnimations().forEach(function(a){a.cancel()});e.style.transform='translate3d(-50%,-50%,0)'});
- // the letter (the real app) sits in the envelope for half a second
- var r=envs[0].getBoundingClientRect(),W=innerWidth,Hh=innerHeight,k=r.width*.86/W,lx=r.left+r.width*.07,ly0=r.top+r.height*.2,ly1=r.top+r.height*.05;
- edge=document.createElement('div');edge.className='sp-edge';B.appendChild(edge);
- function letter(x,y,kk,clipY,rad,ea){B.style.transform='translate('+x+'px,'+y+'px) scale('+kk+')';
-  var cut=Math.max(0,Hh-(clipY-y)/kk);B.style.clipPath='inset(0px 0px '+cut+'px 0px round '+(rad/kk)+'px)';
-  edge.style.borderWidth=(7/kk)+'px';edge.style.borderRadius=(rad/kk)+'px';edge.style.opacity=ea}
- var sh=A.querySelector('.sp-lshadow'),lw=W*k,lh=Hh*k;
- function shadow(x,y,kk,a){sh.style.width=W+'px';sh.style.height=Hh+'px';sh.style.borderRadius=(16/kk)+'px';sh.style.transform='translate('+x+'px,'+y+'px) scale('+kk+')';sh.style.opacity=a}
- shadow(lx,ly0,k,0);sh.style.transformOrigin='0 0';
- await tween(420,function(t){letter(lx,lerp(ly0,ly1,ease.out(t)),k,r.bottom,16,1)});
- await wait(140);if(state!=='opening')return;
- // 1) pull: the letter slides all the way out while the envelope moves down, until the letter is free and centred
- var tb=[A.querySelector('.sp-table'),A.querySelector('.sp-light')],cx=(W-lw)/2,cy=(Hh-lh)/2,drop=Math.max(0,cy+lh+14-r.top);
- await tween(950,function(t){var p=ease.io(t),d=drop*ease.io(t),y=lerp(ly1,cy,p),x=lerp(lx,cx,p);
-  envs.forEach(function(e){e.style.transform='translate3d(-50%,calc(-50% + '+d+'px),0)'});
-  letter(x,y,k,r.bottom+d,16,1);shadow(x,y,k,Math.min(1,p*1.6))});
+ var innerDone=inner.animate([{transform:'rotateX(-90deg)'},{transform:'rotateX(0deg)'}],{duration:420,easing:'cubic-bezier(.15,.45,.3,1)',fill:'forwards'}).finished;
  if(state!=='opening')return;
- // 2) sweep: the free letter grows into the full home screen, the table dims away behind it
- var easeS=function(t){return t===1?1:1-Math.pow(2,-10*t)};   // fast start, long soft landing
- await tween(820,function(t){var p=easeS(t),kk=lerp(k,1,p),x=lerp(cx,0,p),y=lerp(cy,0,p),rad=lerp(16,0,Math.pow(t,1.6));
-  envs.forEach(function(e){e.style.transform='translate3d(-50%,calc(-50% + '+(drop+Hh*.35*t)+'px),0)';e.style.opacity=1-Math.min(1,t*1.6)});
-  tb.forEach(function(e){e.style.opacity=1-Math.min(1,t*1.25)});
-  letter(x,y,kk,1e6,rad,Math.max(0,1-t*1.7));shadow(x,y,kk,Math.max(0,1-t*1.4))});
+ // geometry: everything in the envelope's own (tilted) frame
+ var W=innerWidth,Hh=innerHeight,ew=envs[0].offsetWidth,eh=envs[0].offsetHeight,rb=envs[0].getBoundingClientRect(),
+  ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,
+  k=ew*.86/W,cardH=Math.min(eh*1.32,Hh*k),lxl=-ew*.43;
+ function toScreen(x,y,th){return [ox+x*Math.cos(th)-y*Math.sin(th),oy+x*Math.sin(th)+y*Math.cos(th)]}
+ edge=document.createElement('div');edge.className='sp-edge';edge.style.bottom='auto';B.appendChild(edge);
+ var sh=T.querySelector('.sp-lshadow')||A.querySelector('.sp-lshadow');T.appendChild(sh);sh.style.transformOrigin='0 0';
+ // px,py: screen spot of the card's top-left; deg: tilt; kk: scale; vis: visible card height on screen
+ function letter(px,py,deg,kk,vis,rad,ea){
+  B.style.transform='translate('+px+'px,'+py+'px) rotate('+deg+'deg) scale('+kk+')';
+  B.style.clipPath='inset(0px 0px '+Math.max(0,Hh-vis/kk)+'px 0px round '+(rad/kk)+'px)';
+  edge.style.height=(vis/kk)+'px';edge.style.borderWidth=(7/kk)+'px';edge.style.borderRadius=(rad/kk)+'px';edge.style.opacity=ea}
+ function shadow(px,py,deg,kk,vis,rad,a){sh.style.width=W+'px';sh.style.height=(vis/kk)+'px';sh.style.borderRadius=(rad/kk)+'px';
+  sh.style.transform='translate('+px+'px,'+py+'px) rotate('+deg+'deg) scale('+kk+')';sh.style.opacity=a}
+ // inside the envelope: only the part above the envelope's bottom edge exists
+ function inEnv(lyl){var p=toScreen(lxl,lyl,th0),vis=Math.min(cardH,eh/2-lyl);letter(p[0],p[1],-2.6,k,vis,14,1)}
+ var y0=-eh/2+eh*.22,y1=-eh/2+eh*.05,yOut=-eh/2-cardH-4;
+ await tween(420,function(t){inEnv(lerp(y0,y1,ease.out(t)))});
+ await innerDone;await wait(260);if(state!=='opening')return;
+ // 1) slides straight up out of the envelope (behind its front, as it should)
+ await tween(780,function(t){inEnv(lerp(y1,yOut,ease.io(t)))});
+ if(state!=='opening')return;
+ // 2) free of the envelope: it comes forward and sweeps down over it into the full home screen
+ B.style.zIndex=103;sh.parentNode.style.zIndex=102;
+ var s0=toScreen(lxl,yOut,th0),easeS=function(t){return t===1?1:1-Math.pow(2,-9*t)},easeL=function(t){return 1-Math.pow(1-t,3)};
+ await tween(900,function(t){var p=easeS(t),q=easeL(t),kk=lerp(k,1,p),px=lerp(s0[0],0,p),py=lerp(s0[1],0,p),deg=lerp(-2.6,0,q),vis=lerp(cardH,Hh,p),rad=lerp(14,0,Math.pow(t,1.5));
+  letter(px,py,deg,kk,vis,rad,Math.max(0,1-t*1.8));shadow(px,py,deg,kk,vis,rad,Math.max(0,Math.min(1,t*6)*(1-t)))});
  if(state!=='opening')return;
  state='done';cleanup();
 }
 T.querySelector('.tap').addEventListener('click',function(e){e.stopPropagation();if(state==='ready')open();else if(state==='intro')wantOpen=true;else if(state!=='opening')end()});
-A.addEventListener('click',function(){end()});
+// once the envelope has landed, a tap anywhere opens it; while it is still flying in, a tap off the seal skips
+function anyTap(){if(state==='ready')open();else if(state==='intro')end()}
+A.addEventListener('click',anyTap);T.addEventListener('click',anyTap);
 })();</script>
 
 <div id="backdrop" style="position:fixed;inset:0;z-index:-1"></div>
@@ -194,6 +197,7 @@ html.wc-splash body{position:relative;z-index:101;height:100vh;overflow:hidden;c
 #splash{z-index:100;background:#140b05}
 #splash-top{z-index:102;pointer-events:none}
 #splash-top .tap{pointer-events:auto;cursor:pointer}
+#splash-top.ready{pointer-events:auto;cursor:pointer}
 .wc-sp.out{opacity:0;transition:opacity .5s cubic-bezier(.4,0,.2,1)}
 .sp-table{position:absolute;inset:-4%;background:url(table.jpg) center/cover;transform:scale(1.07);will-change:transform}
 .sp-light{position:absolute;inset:0;background:radial-gradient(80% 55% at 50% 42%,rgba(255,214,150,.10),transparent 60%),radial-gradient(140% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.55));pointer-events:none}
