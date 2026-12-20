@@ -49,17 +49,9 @@ function dust(){var e=envs[0].getBoundingClientRect(),y=e.bottom-e.height*.15;
   d.style.left=x+'px';d.style.top=(y+Math.random()*10)+'px';d.style.setProperty('--dx',(side*(14+Math.random()*46))+'px');d.style.setProperty('--dy',(-6-Math.random()*26)+'px');
   d.style.animation='sp-dust '+(.7+Math.random()*.6)+'s cubic-bezier(.2,.6,.3,1) forwards';T.appendChild(d)}}
 var wantOpen=false;
-var shot=null,shotP=null;
-function capture(){if(shotP)return shotP;shotP=new Promise(function(res){
- function run(){try{window.html2canvas(B,{backgroundColor:'#0A0705',scale:Math.min(2,devicePixelRatio||1),width:B.offsetWidth||innerWidth,height:B.offsetHeight||innerHeight,x:0,y:0,scrollX:0,scrollY:0,windowWidth:innerWidth,windowHeight:innerHeight,logging:false,useCORS:true,
-   onclone:function(d){d.documentElement.classList.remove('wc-splash');var b=d.body;b.style.clipPath='none';b.style.height=(B.offsetHeight||innerHeight)+'px';b.style.overflow='hidden'},
-   ignoreElements:function(el){return el.id==='splash'||el.id==='splash-top'}})
-  .then(function(c){c.toBlob(function(bl){shot=bl?URL.createObjectURL(bl):null;res(shot)},'image/jpeg',.9)}).catch(function(){res(null)})}catch(e){res(null)}}
- if(window.html2canvas)run();else if(h2cFail)res(null);else{h2c.addEventListener('load',run);h2c.addEventListener('error',function(){res(null)})}
-});return shotP}
-function settled(){if(state!=='intro')return;state='ready';capture();if(wantOpen){open();return}cls('ready',true)}
+function settled(){if(state!=='intro')return;state='ready';if(wantOpen){open();return}cls('ready',true)}
 function go(){if(A.classList.contains('go'))return;cls('go',true);if(calm){settled();return}setTimeout(dust,756);setTimeout(settled,2300)}
-var lt=new Image();lt.src='letter.webp';var h2c=document.createElement('script');h2c.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';h2c.async=true;var h2cFail=false;h2c.onerror=function(){h2cFail=true};document.head.appendChild(h2c);var bg=new Image();bg.onload=go;bg.onerror=go;bg.src='table.jpg';setTimeout(go,1200);
+var lt=new Image();lt.src='letter.webp';var bg=new Image();bg.onload=go;bg.onerror=go;bg.src='table.jpg';setTimeout(go,1200);
 var ease={io:function(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2},out:function(t){return 1-Math.pow(1-t,3)},inn:function(t){return t*t*t}};
 function tween(ms,fn){return new Promise(function(done){var t0=performance.now();function f(now){if(state!=='opening'){done();return}var t=Math.min(1,(now-t0)/ms);fn(t);if(t<1)raf=requestAnimationFrame(f);else done()}raf=requestAnimationFrame(f)})}
 function lerp(a,b,p){return a+(b-a)*p}
@@ -79,61 +71,59 @@ async function open(){
  await front.animate([{transform:'rotateX(0deg)'},{transform:'rotateX(90deg)'}],{duration:330,easing:'cubic-bezier(.55,0,.85,.55)',fill:'forwards'}).finished;
  var innerDone=inner.animate([{transform:'rotateX(-90deg)'},{transform:'rotateX(0deg)'}],{duration:420,easing:'cubic-bezier(.15,.45,.3,1)',fill:'forwards'}).finished;
  if(state!=='opening')return;
- // ---- the letter: a screen-sized sheet folded once. Outside: the letterhead. Inside: your home screen. ----
+ // ---- the letter: a screen-sized sheet folded once. Outside: the letterhead. Inside: a live copy of your home screen. ----
  var W=B.offsetWidth||innerWidth,Hh=B.offsetHeight||innerHeight,ew=envs[0].offsetWidth,eh=envs[0].offsetHeight,rb=envs[0].getBoundingClientRect(),
-  ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,M=12,sh=Hh/2/M,
+  ox=rb.left+rb.width/2,oy=rb.top+rb.height/2,th0=-2.6*Math.PI/180,
   k=Math.min(ew*.74/W,eh*1.25/(Hh/2));
  function toScreen(x,y){return [ox+x*Math.cos(th0)-y*Math.sin(th0),oy+x*Math.sin(th0)+y*Math.cos(th0)]}
+ // a copy of the app as it is right now (no picture needed, so it always works)
+ function copyApp(shift){var c=document.createElement('div');c.className='sp-clone';c.style.width=W+'px';c.style.height=Hh+'px';c.style.top=(-shift)+'px';
+  for(var i=0;i<B.children.length;i++){var ch=B.children[i];if(ch.tagName==='SCRIPT'||ch.id==='sheet'||ch.id==='scrim')continue;c.appendChild(ch.cloneNode(true))}
+  var a=B.querySelectorAll('canvas'),b=c.querySelectorAll('canvas');for(i=0;i<b.length&&i<a.length;i++){try{b[i].getContext('2d').drawImage(a[i],0,0)}catch(e){}}
+  c.querySelectorAll('[id]').forEach(function(e){e.setAttribute('data-sp-id',e.id)});return c}
  var stage=document.createElement('div');stage.className='sp-stage';
  var paper=document.createElement('div');paper.className='sp-paper';paper.style.width=W+'px';paper.style.height='0';stage.appendChild(paper);   // paper = the fold line
- function strip(parent,up,first){var d=document.createElement('div');d.className='sp-s';d.style.height=(sh+1.2)+'px';
-  if(up){d.style.transformOrigin='50% 100%';d.style[first?'bottom':'bottom']=first?'0':(sh)+'px'}else{d.style.top=first?'0':sh+'px'}
-  var fa=document.createElement('i'),fb=document.createElement('i');fa.className='sp-fa';fb.className='sp-fb';d.appendChild(fa);d.appendChild(fb);parent.appendChild(d);return d}
- var top=[],bot=[],par=paper;for(var n=0;n<M;n++){par=strip(par,true,n===0);top.push(par)}
- par=paper;for(n=0;n<M;n++){par=strip(par,false,n===0);bot.push(par)}
- // outside of the top half = the letterhead (seen when folded); its back faces are flipped so they read upright once folded down
- top.forEach(function(d,j){var b=d.children[1].style;b.backgroundImage='url(letter.webp)';b.backgroundSize=W+'px auto';b.backgroundPosition='0 '+(-j*sh)+'px'});
- function inside(url){   // the inside: your home screen, split over the two halves
-  top.forEach(function(d,j){var a=d.children[0].style;a.backgroundImage=url;a.backgroundSize=(url.indexOf('grain')>0?'128px 128px,':'')+W+'px '+Hh+'px';a.backgroundPosition=(url.indexOf('grain')>0?'0 0,':'')+'0 '+(-(Hh/2-(j+1)*sh))+'px'});
-  bot.forEach(function(d,j){var a=d.children[0].style;a.backgroundImage=url;a.backgroundSize=(url.indexOf('grain')>0?'128px 128px,':'')+W+'px '+Hh+'px';a.backgroundPosition=(url.indexOf('grain')>0?'0 0,':'')+'0 '+(-(Hh/2+j*sh))+'px'})}
+ function panel(isTop){var d=document.createElement('div');d.className='sp-panel '+(isTop?'sp-top':'sp-bot');d.style.width=W+'px';d.style.height=Hh/2+'px';
+  var fa=document.createElement('div');fa.className='sp-fa';d.appendChild(fa);
+  if(isTop){var fb=document.createElement('div');fb.className='sp-fb';fb.style.backgroundSize=W+'px auto';d.appendChild(fb)}
+  var sh=document.createElement('i');sh.className='sp-shade';fa.appendChild(sh);paper.appendChild(d);return d}
+ var topP=panel(true),botP=panel(false),shade=topP.querySelector('.sp-shade');
  var psh=document.createElement('div');psh.className='sp-pshadow';T.insertBefore(psh,T.querySelector('.sp-hint'));
  A.appendChild(stage);   // under the envelope's front while it is inside
  var FOLD=-178;
- // x,y = screen spot of the fold line's centre; fold = angle of the top half (FOLD = folded down over the bottom half, 0 = open)
+ // x,y = screen spot of the fold line's centre; fold = angle of the top half (FOLD = folded down, 0 = open)
  function draw(f){
-  var r=f.rad/f.s,folded=Math.abs(f.fold)>100,sd=Math.abs(Math.sin(f.fold*Math.PI/180));
+  var r=f.rad/f.s,folded=Math.abs(f.fold)>150,sd=Math.abs(Math.sin(f.fold*Math.PI/180));
   paper.style.transform='translate3d('+(f.x-W/2)+'px,'+f.y+'px,0) rotateZ('+f.rz+'deg) rotateX('+f.rx+'deg) scale('+f.s+')';
-  top[0].style.transform='rotateX('+f.fold.toFixed(2)+'deg)';
-  var shade='linear-gradient(rgba(30,18,5,'+(sd*.28).toFixed(3)+'),rgba(30,18,5,'+(sd*.28).toFixed(3)+'))';
-  top.forEach(function(d,j){d.style.borderRadius=j===M-1?r+'px '+r+'px 0 0':'0';d.children[0].style.boxShadow='inset 0 0 0 1000px rgba(30,18,5,'+(sd*.3).toFixed(3)+')'});
-  bot.forEach(function(d,j){d.style.visibility=folded?'hidden':'visible';d.style.borderRadius=j===M-1?'0 0 '+r+'px '+r+'px':'0'});
-  // a folded packet covers the bottom half only; open, the sheet reaches up as well
+  topP.style.transform='rotateX('+f.fold.toFixed(2)+'deg)';
+  shade.style.opacity=(sd*.45).toFixed(3);
+  botP.style.visibility=folded?'hidden':'visible';
+  topP.style.borderRadius=r+'px '+r+'px 0 0';botP.style.borderRadius='0 0 '+r+'px '+r+'px';
   var open=Math.min(1,Math.max(0,1-Math.abs(f.fold)/180)),up=Hh/2*open;
-  psh.style.width=W+'px';psh.style.height=(Hh/2+up)+'px';psh.style.borderRadius=r+'px';
-  psh.style.transform='translate('+(f.x-W/2+f.sd.dx)+'px,'+(f.y+f.sd.dy-up*f.s)+'px) rotate('+f.rz+'deg) scale('+f.s*(1+f.sd.grow)+')';psh.style.transformOrigin='50% 0';
+  psh.style.width=W+'px';psh.style.height=(Hh/2+up)+'px';psh.style.borderRadius=r+'px';psh.style.transformOrigin='50% 0';
+  psh.style.transform='translate('+(f.x-W/2+f.sd.dx)+'px,'+(f.y+f.sd.dy-up*f.s)+'px) rotate('+f.rz+'deg) scale('+f.s*(1+f.sd.grow)+')';
   psh.style.filter='blur('+f.sd.blur+'px)';psh.style.opacity=f.sd.a}
  function sstep(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
  var PH=Hh/2*k,yIn=eh*.47-PH,yOut=-eh/2-PH-10;   // the folded letter resting on the pocket's bottom / just clear of the envelope
  var q0=toScreen(0,yIn);draw({x:q0[0],y:q0[1],rz:-2.6,rx:0,s:k,fold:FOLD,rad:3,sd:{dx:4,dy:5,grow:0,blur:5,a:0}});
- var shotWait=Promise.race([capture(),wait(4000).then(function(){return null})]);
  await innerDone;await wait(200);if(state!=='opening')return;
  // 1) drawn up out of the envelope, still folded
  await tween(900,function(t){var p=ease.io(t),q=toScreen(Math.sin(Math.PI*t)*3,lerp(yIn,yOut,p));
   draw({x:q[0],y:q[1],rz:-2.6+Math.sin(Math.PI*t)*.6,rx:-3*Math.sin(Math.PI*t),s:k,fold:FOLD,rad:3,sd:{dx:4,dy:5,grow:0,blur:5,a:0}})});
  if(state!=='opening')return;
- var img=await shotWait;if(state!=='opening')return;
- inside(img?'url(grain.png),url('+img+')':'linear-gradient(#14100c,#0A0705)');
- // 2) lifted towards you and opened: the top half flips up and the inside, your home screen, is already there; then it lands as the screen
+ // the inside of the letter: the home screen as it is now, top half on the top panel, bottom half on the bottom panel
+ topP.firstChild.insertBefore(copyApp(0),shade);botP.firstChild.appendChild(copyApp(Hh/2));
+ // 2) lifted towards you and opened: the top half flips up and your home screen is there; then it lands as the screen
  T.appendChild(stage);
  var s0=toScreen(0,yOut),x0=s0[0],yy0=s0[1];
  B.style.transition='none';B.style.clipPath='none';B.style.transformOrigin='50% 50%';B.style.zIndex=103;B.style.opacity=0;
  await tween(1700,function(t){
-  var p=ease.io(t),o=sstep(.08,.62,t),
+  var p=ease.io(t),o=sstep(.06,.6,t),
    fold=FOLD*(1-o),
    rx=7*Math.sin(Math.PI*Math.min(1,t/.75)),
    s=lerp(k,1,p),x=lerp(x0,W/2,p),rz=lerp(-2.6,0,p),
    y=Math.max(lerp(yy0,Hh/2,p),s*Hh/2*o+lerp(28,0,p)),   // keep the opened top half on screen
-   hgt=Math.sin(Math.PI*Math.min(1,p*1.2)),app=sstep(img?.93:.6,1,t);
+   hgt=Math.sin(Math.PI*Math.min(1,p*1.2)),app=sstep(.92,1,t);
   draw({x:x,y:y,rz:rz,rx:rx,s:s,fold:fold,rad:lerp(3,0,p),sd:{dx:6+22*hgt,dy:8+38*hgt,grow:.03*hgt,blur:6+18*hgt,a:(.3-.08*hgt)*(1-app)}});
   B.style.transform='translate('+(x-W/2)+'px,'+(y-Hh/2)+'px) rotate('+rz+'deg) scale('+s+')';B.style.opacity=app;
  });
@@ -266,8 +256,11 @@ html.wc-splash body{position:relative;z-index:101;height:100%;min-height:0;margi
 .sp-stage{position:fixed;inset:0;perspective:1500px;perspective-origin:50% 40%;pointer-events:none;z-index:3}
 .sp-paper{position:absolute;left:0;top:0;transform-origin:50% 0;transform-style:preserve-3d;will-change:transform}
 .sp-s{position:absolute;left:0;width:100%;transform-origin:50% 0;transform-style:preserve-3d}
-.sp-fa,.sp-fb{position:absolute;inset:0;display:block;background-repeat:no-repeat;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
-.sp-fa{background-color:#0A0705}.sp-fb{background-color:#F2EAD8;transform:rotateX(180deg)}
+.sp-panel{position:absolute;left:0;transform-style:preserve-3d}.sp-top{bottom:0;transform-origin:50% 100%}.sp-bot{top:0}
+.sp-fa,.sp-fb{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
+.sp-fa{background:#0A0705}.sp-fb{background:#F2EAD8 url(letter.webp) 0 0 no-repeat;transform:rotateX(180deg)}
+.sp-shade{position:absolute;inset:0;background:#1e1205;opacity:0;pointer-events:none;display:block}
+.sp-clone{position:absolute;left:0;transform:translateZ(0);overflow:hidden;color:var(--text);font:15px/1.5 Geist,system-ui,sans-serif;font-feature-settings:"tnum";pointer-events:none;text-align:left}
 .sp-pshadow{position:absolute;left:0;top:0;transform-origin:50% 0;background:rgba(10,5,0,.85);opacity:0;pointer-events:none;will-change:transform,filter}
 .sp-lshadow{position:absolute;left:0;top:0;border-radius:16px;box-shadow:0 26px 60px rgba(0,0,0,.55),0 6px 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;will-change:transform}
 .sp-edge{position:fixed;inset:0;z-index:2147483000;pointer-events:none;border-style:solid;border-color:#EFE6D2;box-shadow:inset 0 0 0 1px rgba(160,130,80,.35),inset 0 0 26px rgba(0,0,0,.3)}
