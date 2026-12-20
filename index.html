@@ -87,7 +87,10 @@ async function open(){
   var fa=document.createElement('div');fa.className='sp-fa';d.appendChild(fa);
   if(isTop){var fb=document.createElement('div');fb.className='sp-fb';fb.style.backgroundSize=W+'px auto';d.appendChild(fb)}
   var sh=document.createElement('i');sh.className='sp-shade';fa.appendChild(sh);paper.appendChild(d);return d}
- var topP=panel(true),botP=panel(false),shade=topP.querySelector('.sp-shade'),faTop=topP.querySelector('.sp-fa'),fbTop=topP.querySelector('.sp-fb');
+ var botP=panel(false),topP=panel(true),shade=topP.querySelector('.sp-shade'),faTop=topP.querySelector('.sp-fa'),fbTop=topP.querySelector('.sp-fb');   // bottom first, so the flap is always painted on top
+ var cast=document.createElement('i');cast.className='sp-cast';botP.firstChild.appendChild(cast);
+ var crease=document.createElement('i');crease.className='sp-crease';botP.appendChild(crease);
+ var fbShade=document.createElement('i');fbShade.className='sp-shade';fbTop.appendChild(fbShade);
  var psh=document.createElement('div');psh.className='sp-pshadow';T.insertBefore(psh,T.querySelector('.sp-hint'));
  A.appendChild(stage);   // under the envelope's front while it is inside
  var FOLD=-178;
@@ -95,11 +98,12 @@ async function open(){
  function draw(f){
   var r=f.rad/f.s,folded=Math.abs(f.fold)>150,sd=Math.abs(Math.sin(f.fold*Math.PI/180));
   paper.style.transform='translate3d('+(f.x-W/2)+'px,'+f.y+'px,0) rotateZ('+f.rz+'deg) rotateX('+f.rx+'deg) scale('+f.s+')';
-  topP.style.transform='rotateX('+f.fold.toFixed(2)+'deg)';
+  topP.style.transform='perspective('+(1500/f.s).toFixed(0)+'px) rotateX('+f.fold.toFixed(2)+'deg)';   // its own depth; drawn over the bottom half
   var back=Math.abs(f.fold)>90;   // past 90° you look at the outside of the top half: the letterhead
   faTop.style.visibility=back?'hidden':'visible';fbTop.style.visibility=back?'visible':'hidden';
-  shade.style.opacity=(sd*.45).toFixed(3);
-  botP.style.visibility=folded?'hidden':'visible';
+  shade.style.opacity=(sd*.42).toFixed(3);fbShade.style.opacity=(sd*.3).toFixed(3);
+  cast.style.opacity=(Math.abs(f.fold)>1?sd*.9:0).toFixed(3);   // the lifted flap shades the bottom half near the fold
+  crease.style.opacity=(f.crease==null?(Math.abs(f.fold)<178?1:0):f.crease).toFixed(3);
   topP.style.borderRadius=r+'px '+r+'px 0 0';botP.style.borderRadius='0 0 '+r+'px '+r+'px';
   var open=Math.min(1,Math.max(0,1-Math.abs(f.fold)/180)),up=Hh/2*open;
   psh.style.width=W+'px';psh.style.height=(Hh/2+up)+'px';psh.style.borderRadius=r+'px';psh.style.transformOrigin='50% 0';
@@ -114,7 +118,7 @@ async function open(){
   draw({x:q[0],y:q[1],rz:-2.6+Math.sin(Math.PI*t)*.6,rx:-3*Math.sin(Math.PI*t),s:k,fold:FOLD,rad:3,sd:{dx:4,dy:5,grow:0,blur:5,a:0}})});
  if(state!=='opening')return;
  // the inside of the letter: the home screen as it is now, top half on the top panel, bottom half on the bottom panel
- topP.firstChild.insertBefore(copyApp(0),shade);botP.firstChild.appendChild(copyApp(Hh/2));
+ topP.firstChild.insertBefore(copyApp(0),shade);botP.firstChild.insertBefore(copyApp(Hh/2),cast);
  // 2) lifted towards you and opened: the top half flips up and your home screen is there; then it lands as the screen
  T.appendChild(stage);
  var s0=toScreen(0,yOut),x0=s0[0],yy0=s0[1];
@@ -126,9 +130,9 @@ async function open(){
  });
  if(state!=='opening')return;
  // 2b) opened where it is: the top half flips up and your home screen is inside
- await tween(800,function(t){
-  var o=sstep(0,1,t),fold=FOLD*(1-o);
-  draw({x:xm,y:yf,rz:-1,rx:3*Math.sin(Math.PI*t),s:s1,fold:fold,rad:3,sd:{dx:26,dy:48,grow:.03,blur:24,a:.18}});
+ await tween(1100,function(t){
+  var o=ease.io(t),fold=FOLD*(1-o);
+  draw({x:xm,y:yf,rz:-1,rx:0,s:s1,fold:fold,rad:3,sd:{dx:26,dy:48,grow:.03,blur:24,a:.18}});
  });
  if(state!=='opening')return;
  await wait(180);if(state!=='opening')return;
@@ -136,7 +140,7 @@ async function open(){
  B.style.transition='none';B.style.clipPath='none';B.style.transformOrigin='50% 50%';B.style.zIndex=103;B.style.opacity=0;
  await tween(850,function(t){
   var p=ease.io(t),s=lerp(s1,1,p),x=xm,y=lerp(yf,Hh/2,p),rz=lerp(-1,0,p),app=sstep(.85,1,t);
-  draw({x:x,y:y,rz:rz,rx:0,s:s,fold:0,rad:lerp(3,0,p),sd:{dx:lerp(26,0,p),dy:lerp(48,0,p),grow:.03*(1-p),blur:lerp(24,30,p),a:.18*(1-p)}});
+  draw({x:x,y:y,rz:rz,rx:0,s:s,fold:0,crease:1-sstep(0,.7,t),rad:lerp(3,0,p),sd:{dx:lerp(26,0,p),dy:lerp(48,0,p),grow:.03*(1-p),blur:lerp(24,30,p),a:.18*(1-p)}});
   B.style.transform='translate('+(x-W/2)+'px,'+(y-Hh/2)+'px) rotate('+rz+'deg) scale('+s+')';B.style.opacity=app;
  });
  if(state!=='opening')return;
@@ -266,12 +270,15 @@ html.wc-splash body{position:relative;z-index:101;height:100%;min-height:0;margi
 .wc-sp.ready .sp-hint{opacity:1;animation:sp-breathe 2.4s ease-in-out 1s infinite}
 .sp-dust{position:absolute;width:5px;height:5px;border-radius:50%;background:rgba(235,215,180,.55);filter:blur(.6px);pointer-events:none;opacity:0}
 .sp-stage{position:fixed;inset:0;perspective:1500px;perspective-origin:50% 40%;pointer-events:none;z-index:3}
-.sp-paper{position:absolute;left:0;top:0;transform-origin:50% 0;transform-style:preserve-3d;will-change:transform}
+.sp-paper{position:absolute;left:0;top:0;transform-origin:50% 0;transform-style:flat;will-change:transform}
 .sp-s{position:absolute;left:0;width:100%;transform-origin:50% 0;transform-style:preserve-3d}
-.sp-panel{position:absolute;left:0;transform-style:preserve-3d}.sp-top{bottom:0;transform-origin:50% 100%}.sp-bot{top:0}
+.sp-panel{position:absolute;left:0;transform-style:flat}.sp-top{bottom:0;transform-origin:50% 100%}.sp-bot{top:0}
 .sp-fa,.sp-fb{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
-.sp-fa{background:#0A0705}.sp-fb{background:#F2EAD8 url(letter.webp) 0 0 no-repeat;transform:rotateX(180deg)}
+.sp-fa{background:#0A0705}.sp-fb{background:#F2EAD8 url(letter.webp) 0 0 no-repeat;transform:scaleY(-1)}
 .sp-shade{position:absolute;inset:0;background:#1e1205;opacity:0;pointer-events:none;display:block}
+.sp-cast{position:absolute;left:0;right:0;top:0;height:55%;background:linear-gradient(rgba(8,4,0,.75),rgba(8,4,0,0));opacity:0;pointer-events:none;display:block;z-index:2}
+.sp-crease{position:absolute;left:0;right:0;top:-1px;height:4px;background:linear-gradient(rgba(0,0,0,.35),rgba(255,248,230,.10) 50%,rgba(0,0,0,.2));opacity:0;pointer-events:none;display:block;z-index:3}
+.sp-clone,.sp-clone *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .sp-clone{position:absolute;left:0;transform:translateZ(0);overflow:hidden;color:var(--text);font:15px/1.5 Geist,system-ui,sans-serif;font-feature-settings:"tnum";pointer-events:none;text-align:left}
 .sp-pshadow{position:absolute;left:0;top:0;transform-origin:50% 0;background:rgba(10,5,0,.85);opacity:0;pointer-events:none;will-change:transform,filter}
 .sp-lshadow{position:absolute;left:0;top:0;border-radius:16px;box-shadow:0 26px 60px rgba(0,0,0,.55),0 6px 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;will-change:transform}
