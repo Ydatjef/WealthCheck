@@ -43,6 +43,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .icb .dot{position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--alert);box-shadow:0 0 0 2px var(--sheet)}
 </style>
 <div id="gate" class="gate" hidden><div class="gate-in">
+<img class="g-seal" src="logo-seal.png" alt="" width="120" height="120">
 <p class="g-brand">WealthCheck</p>
 <form id="g-form" class="f" autocomplete="on"><div class="fld full"><label for="g-email">Email</label><input id="g-email" type="email" autocomplete="username" required></div>
 <div class="fld full"><label for="g-pass">Password</label><input id="g-pass" type="password" autocomplete="current-password" minlength="6" required></div>
@@ -119,6 +120,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .gate{position:fixed;inset:0;z-index:50;background:radial-gradient(120% 60% at 50% -10%,var(--glow,rgba(214,170,90,.24)),transparent 70%),var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .gate[hidden]{display:none}
 .gate-in{width:min(380px,100%)}
+.g-seal{display:block;width:120px;height:120px;margin:0 auto 18px}
 .g-brand{font-family:Cinzel,serif;font-weight:500;font-size:34px;letter-spacing:.06em;text-align:center;margin:0 0 28px;background:var(--btn);-webkit-background-clip:text;background-clip:text;color:transparent}
 .chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text)}
 .chk input{width:20px;height:20px;accent-color:var(--q)}
