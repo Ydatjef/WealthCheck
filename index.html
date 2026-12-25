@@ -34,6 +34,13 @@ button{cursor:pointer;background:none;border:0;padding:0}
 <body>
 <div id="splash" class="wc-sp" aria-hidden="true"><div class="sp-table"></div><div class="sp-light"></div><div class="sp-env"><div class="sp-in"><img class="l-flapin" src="env-flapin.webp" alt=""><img src="env-back.webp" alt=""></div></div></div><div id="splash-top" class="wc-sp" aria-hidden="true"><div class="sp-env"><div class="sp-in"><img src="env-pocket.webp" alt=""><div class="l-seal lb"><img class="half sb" src="seal-B.webp" alt=""></div><div class="l-front"><img src="env-flap.webp" alt=""><div class="l-seal lt"><img class="half st" src="seal-T.webp" alt=""></div></div><div class="l-seal tap"><img class="sp-whole" src="seal.webp" alt=""><div class="sp-glint"></div></div></div></div><div class="sp-lshadow"></div><p class="sp-hint">Tap the seal</p></div><script>(function(){
 var H=document.documentElement,A=document.getElementById('splash'),T=document.getElementById('splash-top');if(!A||!T)return;
+// Android app (APK): Chrome reloads the page each time the app is reopened, so play the opening only on a real fresh start
+try{var twa=/^android-app:\/\/io\.github\.ydatjef\.wealthcheck/.test(document.referrer)||sessionStorage.getItem('wc-twa');
+ if(twa){sessionStorage.setItem('wc-twa','1');var last=+localStorage.getItem('wc-twa-active')||0,seen=sessionStorage.getItem('wc-intro');
+  var mark=function(){try{localStorage.setItem('wc-twa-active',String(Date.now()))}catch(e){}};mark();
+  document.addEventListener('visibilitychange',mark);addEventListener('pagehide',mark);
+  if(seen||Date.now()-last<30*60*1000){A.remove();T.remove();return}
+  sessionStorage.setItem('wc-intro','1')}}catch(e){}
 H.classList.add('wc-splash');H.appendChild(A);H.appendChild(T);   // outside <body>, so the real app can be the letter
 var B=document.body,both=[A,T],envs=[A.querySelector('.sp-env'),T.querySelector('.sp-env')],ins=[A.querySelector('.sp-in'),T.querySelector('.sp-in')];
 var calm=matchMedia('(prefers-reduced-motion: reduce)').matches,state='intro',raf=0;
